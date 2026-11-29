@@ -745,8 +745,8 @@ app.post('/api/ai/moderate', statementRateLimiter, async (req, res) => {
 // AI & Template Seed Statement Suggester (Rate limited)
 app.post('/api/ai/suggest-statements', statementRateLimiter, async (req, res) => {
   try {
-    const { title, category, organization } = req.body;
-    const statements = await suggestTopicStatements({ title, category, organization });
+    const { title, subtitle, category, organization, groups } = req.body;
+    const statements = await suggestTopicStatements({ title, subtitle, category, organization, groups });
     res.json({ statements });
   } catch (err) {
     console.error('Error suggesting statements:', err);

@@ -563,16 +563,18 @@ export function App() {
               </button>
             </div>
 
-            {/* Discreet Editorial / Admin Login Link */}
-            <div className="pt-2 flex justify-center">
-              <button
-                onClick={() => handleSelectTab('admin')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-500 hover:text-amber-400 bg-slate-800/40 hover:bg-slate-800 transition text-xs font-semibold cursor-pointer border border-slate-800/80"
-                title="כניסה מוגנת בסיסמה למערכת העורכים ומנהלי המשאל"
-              >
-                <span>כניסת עורכים ומנהלים 🔐</span>
-              </button>
-            </div>
+            {/* Discreet Editorial / Admin Login Link - only when NOT on admin page */}
+            {activeTab !== 'admin' && (
+              <div className="pt-2 flex justify-center">
+                <button
+                  onClick={() => handleSelectTab('admin')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-500 hover:text-amber-400 bg-slate-800/40 hover:bg-slate-800 transition text-xs font-semibold cursor-pointer border border-slate-800/80"
+                  title="כניסה מוגנת בסיסמה למערכת העורכים ומנהלי המשאל"
+                >
+                  <span>כניסת עורכים ומנהלים 🔐</span>
+                </button>
+              </div>
+            )}
 
             <div className="text-[11px] text-slate-500 pt-1">
               כל ההצבעות נשמרות באופן אנונימי מבוסס מזהה סשן בלבד, ללא מעקב אישי או מסירת פרטים מזהים.

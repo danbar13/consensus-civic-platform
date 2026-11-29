@@ -1048,7 +1048,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
   // 2. ACTIVE VOTER STATE (Core Voting or Dynamic Community Card Voting)
   // =========================================================================
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+    <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6">
       
       {/* Back to Pitch Deck button if launched from pitch */}
       {onReturnToPitch && (

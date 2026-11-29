@@ -164,12 +164,12 @@ export const Header: React.FC<HeaderProps> = ({
           /* ========================================================= */
           /* CITIZEN VIEW: Centered, larger logo & title, no extra row */
           /* ========================================================= */
-          <div className="py-3 sm:py-4 flex flex-col items-center justify-center relative gap-3">
-            {/* Quick Actions (Dark mode toggle) aligned to the left */}
-            <div className="absolute left-0 top-3 sm:top-4">
+          <div className="py-2.5 sm:py-4 flex flex-col items-center justify-center relative gap-2.5 sm:gap-3">
+            {/* Quick Actions (Dark mode toggle) */}
+            <div className="self-end sm:self-auto sm:absolute sm:left-0 sm:top-4 z-10">
               <button
                 onClick={onToggleDarkMode}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer shadow-xs"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer shadow-xs active:scale-95"
                 title={darkMode ? 'מעבר לתצוגה בהירה' : 'מעבר לתצוגה כהה'}
               >
                 {darkMode ? (
@@ -187,19 +187,19 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             {/* Centered & Enlarged Branding: YomYom Logo & Compass App Name */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-4 text-center sm:text-right pt-0.5">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-center sm:text-right pt-0">
               {/* YomYom Official Logo */}
               <a 
                 href="https://www.yomyom.net/" 
                 target="_blank" 
                 rel="noreferrer"
-                className="flex items-center bg-slate-950/70 hover:bg-slate-950 px-3 py-1.5 rounded-2xl border border-slate-800 transition group shrink-0"
+                className="flex items-center bg-slate-950/70 hover:bg-slate-950 px-2.5 sm:px-3 py-1.5 rounded-2xl border border-slate-800 transition group shrink-0"
                 title="בחסות עיתון 'יום יום באילת / ערב ערב באילת' – לחץ לפתיחת האתר"
               >
                 <img 
                   src="/images/yomyom-logo-white.png" 
                   alt="יום יום באילת | ערב ערב באילת" 
-                  className="h-9 sm:h-11 w-auto object-contain transition-transform group-hover:scale-105"
+                  className="h-8 sm:h-11 w-auto object-contain transition-transform group-hover:scale-105"
                   onError={(e) => {
                     const img = e.target as HTMLImageElement;
                     if (img.src.includes('/images/')) {
@@ -212,22 +212,22 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="h-8 w-px bg-slate-800 hidden sm:block shrink-0" />
 
               {/* Compass App Logo & Enlarged Title */}
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2 sm:gap-2.5">
                 <img 
                   src="/favicon.svg" 
                   alt="המצפן האילתי" 
-                  className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl shadow-md border border-amber-400/50 shrink-0 object-contain p-0.5 bg-slate-900"
+                  className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl shadow-md border border-amber-400/50 shrink-0 object-contain p-0.5 bg-slate-900"
                 />
                 <div>
-                  <div className="flex items-center justify-center sm:justify-start gap-2">
-                    <span className="text-xl sm:text-2xl font-black tracking-tight text-white leading-none">
+                  <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2">
+                    <span className="text-lg sm:text-2xl font-black tracking-tight text-white leading-none">
                       המצפן האילתי
                     </span>
-                    <span className="text-xs bg-amber-400/20 text-amber-300 font-bold px-2 py-0.5 rounded-md border border-amber-400/30">
+                    <span className="text-[10px] sm:text-xs bg-amber-400/20 text-amber-300 font-bold px-2 py-0.5 rounded-md border border-amber-400/30">
                       קונצנזוס ציבורי
                     </span>
                   </div>
-                  <div className="text-[11px] sm:text-xs text-slate-400 font-medium flex items-center justify-center sm:justify-start gap-1.5 mt-1">
+                  <div className="text-[10px] sm:text-xs text-slate-400 font-medium flex items-center justify-center sm:justify-start gap-1.5 mt-1">
                     <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                     <span>המצפן העירוני לעיתונות וקונצנזוס | ערב ערב באילת</span>
                   </div>
@@ -236,39 +236,40 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             {/* Navigation Switcher Tabs (Centered & Sleek) */}
-            <nav className="flex items-center justify-center gap-2 pt-0.5 flex-wrap">
+            <nav className="flex items-center justify-center gap-2 pt-0.5 w-full sm:w-auto">
               <button
                 onClick={() => onSelectTab('vote')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
+                className={`flex-1 sm:flex-none justify-center flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer active:scale-95 ${
                   activeTab === 'vote'
                     ? 'bg-blue-600 text-white shadow-md shadow-blue-900/50 ring-2 ring-blue-400/30'
                     : 'text-slate-300 hover:text-white hover:bg-slate-800 bg-slate-900/80 border border-slate-800'
                 }`}
               >
-                <Vote className="w-4 h-4" />
+                <Vote className="w-4 h-4 shrink-0" />
                 <span>הצבעה והשתתפות</span>
               </button>
 
               <button
                 onClick={() => onSelectTab('dashboard')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
+                className={`flex-1 sm:flex-none justify-center flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer active:scale-95 ${
                   activeTab === 'dashboard'
                     ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/50 ring-2 ring-emerald-400/30'
                     : 'text-slate-300 hover:text-white hover:bg-slate-800 bg-slate-900/80 border border-slate-800'
                 }`}
               >
-                <BarChart3 className="w-4 h-4" />
+                <BarChart3 className="w-4 h-4 shrink-0" />
                 <span>מפת הקונצנזוס</span>
               </button>
 
               {showReturnToPitch && (
                 <a
                   href="/pitch.html"
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all border text-amber-300 border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/25 hover:text-amber-200"
+                  className="flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all border text-amber-300 border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/25 hover:text-amber-200"
                   title="חזרה לדף הנחיתה וההצעה העסקית"
                 >
-                  <Briefcase className="w-4 h-4 text-amber-400" />
-                  <span>חזור לדף הנחיתה ↩️</span>
+                  <Briefcase className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span className="hidden xs:inline">חזור לדף הנחיתה ↩️</span>
+                  <span className="xs:hidden">לנחיתה ↩️</span>
                 </a>
               )}
             </nav>
@@ -362,14 +363,14 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             {/* Admin Topic Switcher Bar */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between pt-2 pb-2 gap-2.5">
-              <div className="relative w-full md:w-auto flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-2 pb-2 gap-2.5">
+              <div className="relative w-full sm:w-auto flex-1 flex items-center gap-2">
                 <span className="text-xs text-slate-400 font-bold hidden sm:inline whitespace-nowrap">
                   זירה בניהול:
                 </span>
                 <button
                   onClick={() => setTopicDropdownOpen(!topicDropdownOpen)}
-                  className="flex-1 md:flex-initial flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700 text-right text-xs sm:text-sm text-slate-100 transition shadow-inner cursor-pointer"
+                  className="w-full sm:w-auto flex-1 flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700 text-right text-xs sm:text-sm text-slate-100 transition shadow-inner cursor-pointer"
                   title="בחר זירה לעריכה ולניהול"
                 >
                   <div className="flex items-center gap-2 truncate">
@@ -396,7 +397,7 @@ export const Header: React.FC<HeaderProps> = ({
                       className="fixed inset-0 z-30" 
                       onClick={() => setTopicDropdownOpen(false)}
                     />
-                    <div className="absolute right-0 left-0 md:left-auto md:right-0 mt-2 w-full md:w-96 max-w-[calc(100vw-2rem)] mx-auto md:mx-0 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-40 overflow-hidden divide-y divide-slate-800 animate-in fade-in slide-in-from-top-2 duration-150">
+                    <div className="absolute right-0 left-0 sm:left-auto sm:right-0 mt-2 w-full sm:w-96 max-w-[calc(100vw-2rem)] mx-auto sm:mx-0 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-40 overflow-hidden divide-y divide-slate-800 animate-in fade-in slide-in-from-top-2 duration-150">
                       <div className="p-2.5 bg-slate-950/80 text-xs font-semibold text-slate-400 flex items-center justify-between">
                         <span>זירות דיון ומשאלים (לפי עדיפות):</span>
                         <span className="text-[11px] text-amber-400 font-bold">{topics.length} זירות</span>
@@ -457,15 +458,15 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
 
               {/* Switch to citizen preview */}
-              <div className="flex items-center gap-2 self-end md:self-auto">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
                 <button
                   onClick={() => {
                     onSelectTab('vote');
                   }}
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-950/40 transition cursor-pointer"
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 active:scale-95 text-white shadow-md shadow-blue-950/40 transition cursor-pointer"
                   title="מעבר מיידי לצפייה בשאלון כפי שהוא מוצג לתושב"
                 >
-                  <Eye className="w-4 h-4" />
+                  <Eye className="w-4 h-4 shrink-0" />
                   <span>שאלון תושב 👁️</span>
                 </button>
               </div>

@@ -55,7 +55,7 @@ async function callGeminiWithRetryAndFallback({
           bodyPayload.generationConfig = { responseMimeType };
         }
 
-        const timeoutMs = action === 'ConsensusReport' ? 15000 : 4000;
+        const timeoutMs = action === 'ConsensusReport' ? 15000 : action === 'StatementSuggestions' ? 10000 : 4000;
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -220,17 +220,19 @@ export async function generateConsensusReport({ topic, analytics, templateType =
 /**
  * AI & Template Statement Suggester for New Topics
  */
-export async function suggestTopicStatements({ title, category = 'municipal', organization = '' }) {
-  if (GEMINI_API_KEY && title && title.trim().length > 3) {
+export async function suggestTopicStatements({ title, subtitle = '', category = 'municipal', organization = '', groups = [] }) {
+  if (GEMINI_API_KEY && title && title.trim().length >= 2) {
     try {
-      const live = await callGeminiSuggestStatements(title, category, organization);
-      if (Array.isArray(live) && live.length >= 5) return live;
+      const live = await callGeminiSuggestStatements({ title, subtitle, category, organization, groups });
+      if (Array.isArray(live) && live.length >= 5) {
+        return live.slice(0, 8);
+      }
     } catch (err) {
-      console.warn('⚠️ Gemini statement suggestion failed, using curated bank:', err.message);
+      console.warn('⚠️ Gemini statement suggestion failed, using smart fallback generator:', err.message);
     }
   }
 
-  return getCuratedSuggestedStatements(title, category);
+  return generateSmartFallbackStatements({ title, subtitle, category, organization, groups });
 }
 
 // -------------------------------------------------------------
@@ -313,21 +315,37 @@ ${existingListText}
   return null;
 }
 
-async function callGeminiSuggestStatements(title, category, organization) {
+async function callGeminiSuggestStatements({ title, subtitle = '', category = 'municipal', organization = '', groups = [] }) {
+  const groupsListText = Array.isArray(groups) && groups.length > 0
+    ? groups.map((g, idx) => `כובע ${idx + 1}: "${g.label || g.name || g.id}"`).join('\n')
+    : 'כובע 1: "תושבי השכונות והאזור"\nכובע 2: "בעלי עסקים ומסחר"\nכובע 3: "מבקרים ותיירות"';
+
+  const groupCount = Array.isArray(groups) && groups.length > 0 ? groups.length : 3;
+
   const prompt = `
-אתה מומחה דמוקרטיה חישובית ויועץ גישור בכיר במערכת דמוי Polis / Talk to the City באילת.
-משתמש מקים זירת דיון ציבורית חדשה:
-כותרת: "${title}"
-קטגוריה: "${category}"
-ארגון יוזם: "${organization || 'שיתוף ציבור'}"
+אתה מומחה דמוקרטיה חישובית, גישור ועיצוב קונצנזוס ציבורי בפלטפורמה אזרחית (בסגנון Polis / Talk to the City / yomyom.net).
+עורך המערכת מקים כעת זירת דיון ציבורית חדשה:
+- נושא הזירה: "${title}"
+${subtitle ? `- כותרת משנה / רקע: "${subtitle}"` : ''}
+- תחום/קטגוריה: "${category}"
+- גוף יוזם: "${organization || 'שיתוף ציבור'}"
 
-עליך להציע 6 עד 8 היגדי פתיחה מאוזנים בעברית (עד 140 תווים כל אחד) שיוצגו להצבעת הציבור.
-ההיגדים צריכים לכלול:
-1. 3-4 היגדי פתרון מעשיים בעלי פוטנציאל להפוך ל"הצהרות גשר" (Bridging Statements) – מאוזנים, בוני אמון, המשלבים אינטרסים של צדדים שונים.
-2. 2-3 היגדים המייצגים את "סלעי המחלוקת" (Divisive / Dilemmas) – דילמות עמוקות וחדות שמעסיקות את הציבור.
+הוגדרו ${groupCount} קבוצות זיקה ("כובעים" / נקודות מבט שונות):
+${groupsListText}
 
-החזר אך ורק מערך JSON תקין של מחרוזות (ללא שום טקסט נוסף מסביב, ללא markdown code block):
-["היגד ראשון", "היגד שני", "היגד שלישי", "היגד רביעי", "היגד חמישי", "היגד שישי"]
+משימתך: לחבר בדיוק 8 היגדי פתיחה מאוזנים, קונקרטיים ואיכותיים בעברית (עד 140 תווים להיגד) שיוצגו להצבעת הציבור (בעד / נגד / נמנע).
+הרכב 8 ההיגדים חייב לשקף מגוון זוויות ראייה לפי הכובעים שהוגדרו:
+1. עמדות מובחנות המייצגות את האינטרסים, הדאגות והעמדות של כל אחד מהכובעים שהוגדרו לעיל (לפחות היגד אחד עד שניים מנקודת המבט האותנטית של כל כובע).
+2. 2-3 היגדי גישור ופתרון מעשיים בעלי פוטנציאל להפוך ל"הצהרות גשר" (Bridging Statements) – מאוזנים, בוני אמון, המשלבים אינטרסים של הצדדים השונים.
+3. 1-2 היגדים המייצגים את דילמת הליבה או סלע המחלוקת המרכזי סביב "${title}".
+
+כללים קריטיים:
+- נסח בדיוק 8 היגדים עצמאיים ותמציתיים.
+- כל היגד חייב להיות משפט עמדה ברור ומעשי בעברית טבעית (ללא שמות של אנשים פרטיים, ללא קללות, ללא שאלות פתוחות, ללא ססמאות ריקות).
+- היגדים ממוקדים שניתן להסכים או לא להסכים איתם באופן ישיר.
+
+החזר אך ורק מערך JSON תקין של 8 מחרוזות (ללא שום טקסט נוסף מסביב, ללא markdown code block, ללא הסברים):
+["היגד 1", "היגד 2", "היגד 3", "היגד 4", "היגד 5", "היגד 6", "היגד 7", "היגד 8"]
 `;
 
   const result = await callGeminiWithRetryAndFallback({
@@ -340,7 +358,7 @@ async function callGeminiSuggestStatements(title, category, organization) {
     try {
       const parsed = JSON.parse(result.text);
       if (Array.isArray(parsed) && parsed.length >= 4) {
-        return parsed;
+        return parsed.slice(0, 8);
       }
     } catch (e) {
       console.warn('Failed to parse suggested statements JSON:', e.message);
@@ -438,54 +456,52 @@ ${isPress ? `
 }
 
 // -------------------------------------------------------------
-// Curated bank for initial topic creation
+// Curated & Dynamic bank for initial topic creation (Fallback)
 // -------------------------------------------------------------
 
+function generateSmartFallbackStatements({ title = '', subtitle = '', category = 'municipal', organization = '', groups = [] }) {
+  const cleanTitle = (title || '').trim() || 'סוגיית הדיון המרכזית';
+  const effectiveGroups = Array.isArray(groups) && groups.length > 0 
+    ? groups 
+    : [
+        { label: 'תושבי השכונות והאזור' },
+        { label: 'בעלי עסקים ומסחר' },
+        { label: 'מבקרים ותיירות' }
+      ];
+
+  const statements = [];
+
+  // Generate 1-2 distinct viewpoint statements for each defined hat/group
+  effectiveGroups.forEach((g, idx) => {
+    const groupLabel = g.label || `כובע ${idx + 1}`;
+    if (idx === 0) {
+      statements.push(`מתן עדיפות מובהקת ל${groupLabel} והגנה על איכות חייהם בכל החלטה הנוגעת ל${cleanTitle}.`);
+      statements.push(`הגברת האכיפה והפיקוח הישיר למניעת פגיעה ב${groupLabel} במסגרת ${cleanTitle}.`);
+    } else if (idx === 1) {
+      statements.push(`הבטחת תנאי פעילות הוגנים ועידוד הצמיחה של ${groupLabel} כחלק מההסדרה של ${cleanTitle}.`);
+      statements.push(`הקצאת משאבים ייעודיים ותשתיות מותאמות לצורכי ${groupLabel} סביב ${cleanTitle}.`);
+    } else if (idx === 2) {
+      statements.push(`התחשבות בצרכי ${groupLabel} ושמירה על נגישות נוחה ושירות איכותי בנושא ${cleanTitle}.`);
+    } else {
+      statements.push(`שיתוף פעולה הדוק עם ${groupLabel} בגיבוש המדיניות ולוחות הזמנים של ${cleanTitle}.`);
+    }
+  });
+
+  // Add Cross-Sector Bridging Statements to reach 8 statements total
+  const allLabels = effectiveGroups.map(g => g.label).filter(Boolean).join(', ');
+  
+  statements.push(`הקמת צוות עבודה משותף לנציגי ${allLabels || 'כלל בעלי העניין'} לגיבוש אמנה מוסכמת בנושא ${cleanTitle}.`);
+  statements.push(`הפעלת פיילוט מדורג ומבוקר למשך 6 חודשים לבחינת ההשפעות בשטח לפני קביעת מדיניות קבועה ב${cleanTitle}.`);
+  statements.push(`פרסום שקוף של מדדי ההצלחה ועדכון רציף של הציבור בנתוני הביצוע והאכיפה סביב ${cleanTitle}.`);
+  statements.push(`אימוץ פתרונות טכנולוגיים מתקדמים לייעול הניהול והפחתת חיכוכים בין הצדדים בסוגיית ${cleanTitle}.`);
+
+  // Ensure exactly 8 statements returned, trimmed and unique
+  const uniqueStatements = Array.from(new Set(statements.map(s => s.trim()))).filter(Boolean);
+  return uniqueStatements.slice(0, 8);
+}
+
 function getCuratedSuggestedStatements(title, category) {
-  const lower = (title || '').toLowerCase();
-
-  if (category === 'mediation' || lower.includes('גישור') || lower.includes('שכנ') || lower.includes('airbnb')) {
-    return [
-      'קביעת אמנת שקט מחייבת בבניין עם שעות מוגדרות לפעילויות רועשות ועבודות שיפוץ.',
-      'חובת הודעה מראש של 48 שעות בקבוצת הדיירים לפני קיום אירוע פרטי או שיפוץ חריג.',
-      'הקמת קרן תחזוקה משותפת לשיפור מתקני הבניין והמעליות בניהול שקוף הנגיש לכל הדיירים.',
-      'הסדרת שימוש הוגן במחסנים ובשטחים המשותפים עם הגרלת מקומות חניה פעם בשנה.',
-      'מינוי נציגות גישור פנימית בת שני דיירים בלתי תלויים ליישוב מחלוקות לפני פנייה לעורכי דין.',
-      'איסור על השארת חפצים וציוד אישי בחדר המדרגות והלובי מטעמי בטיחות ונגישות.'
-    ];
-  }
-
-  if (category === 'committee' || lower.includes('מלג') || lower.includes('ועד') || lower.includes('תקציב')) {
-    return [
-      'פרסום פומבי ושקוף של כלל הקריטריונים וטבלת הניקוד באתר האינטרנט של הוועדה.',
-      'הקצאת לפחות 35% מהמשאבים למקרים סוציאליים מובהקים ללא תלות בקריטריונים תחרותיים.',
-      'התניית קבלת תמיכה או מלגה בהתנדבות קהילתית משמעותית לטובת אוכלוסיות מוחלשות.',
-      'מתן עדיפות לפרויקטים ויוזמות בעלי אימפקט חברתי ישיר המשרתים את הקהילה המקומית.',
-      'רוטציה תקופתית של חברי ועדת השיפוט אחת לשנתיים למניעת ניגודי עניינים.',
-      'הקמת מנגנון ערעורים עצמאי עם מענה מנומק תוך 21 ימי עבודה ממועד קבלת ההחלטה.'
-    ];
-  }
-
-  if (category === 'consulting' || lower.includes('ארגונ') || lower.includes('עובד') || lower.includes('הנהל')) {
-    return [
-      'מתן גמישות לעבודה היברידית של עד יומיים בשבוע תוך התמקדות בתפוקות ויעדים מוגדרים.',
-      'קיום שיחות משוב והתפתחות אישית רבעוניות מבוססות הקשבה הדדית ולא רק הערכות ביצוע שנתיות.',
-      'הבטחת ערוץ דיווח אנונימי ובטוח להנהלה הבכירה על בעיות תפעוליות, עומסים או חיכוכים.',
-      'שיתוף נציגי עובדים מכל הדרגים בדיונים מקדימים לפני הטמעת מערכות טכנולוגיות חדשות.',
-      'תגמול והוקרה לצוותים המציגים שיתוף פעולה חוצה-מחלקות ופתרונות חדשניים לייעול.',
-      'הגדרת זמני מענה מוסכמים לדוא"ל והודעות כדי לשמור על איזון בין עבודה לחיים אישיים.'
-    ];
-  }
-
-  return [
-    'הפעלת שאטלים ותחבורה ציבורית ייעודית בשעות העומס וסופי השבוע להפחתת פקקים ומצוקת חניה.',
-    'הקמת מוקד פניות ופיקוח עירוני שקוף עם התחייבות לזמן מענה קצוב לכל מפגע שכונתי.',
-    'שמירה על השטחים הציבוריים, הפארקים והחופים כמרחב פתוח ונקי ללא מסחור יתר.',
-    'מתן הנחות והטבות בארנונה לעסקים מקומיים המעסיקים תושבים ומחזקים את הכלכלה העירונית.',
-    'שיתוף נציגי תושבים נבחרים מכל שכונה בדיוני התכנון והבנייה בטרם אישור פרויקטים גדולים.',
-    'הקצאת תקציב עירוני ייעודי להצללה, נטיעת עצים ושיפור מדרכות להקלת ההליכה בעיר.',
-    'הטלת קנסות מוגברים ואכיפה בלתי מתפשרת על השלכת פסולת מסחרית וגזם ברחובות.'
-  ];
+  return generateSmartFallbackStatements({ title, category });
 }
 
 // -------------------------------------------------------------

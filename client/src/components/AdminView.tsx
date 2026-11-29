@@ -171,6 +171,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [customStatementInput, setCustomStatementInput] = useState('');
   const [suggestedStatements, setSuggestedStatements] = useState<string[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [aiSuccessMessage, setAiSuccessMessage] = useState<string | null>(null);
+  const [editingStatementIndex, setEditingStatementIndex] = useState<number | null>(null);
+  const [editingStatementText, setEditingStatementText] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [creatingTopic, setCreatingTopic] = useState(false);
 
@@ -353,29 +356,52 @@ export const AdminView: React.FC<AdminViewProps> = ({
       setAdminSubTab('topics');
       setShowNewTopicModal(true);
       setErrorMessage(null);
-      if (suggestedStatements.length === 0) {
-        loadSuggestions(newTopicCategory, newTopicTitle);
-      }
+      setAiSuccessMessage(null);
+      setSelectedStatements([]);
+      setSuggestedStatements([]);
+      setCustomStatementInput('');
+      setEditingStatementIndex(null);
       if (onResetTriggerNewTopic) {
         onResetTriggerNewTopic();
       }
     }
   }, [triggerNewTopicModal]);
 
-  // Load suggestions whenever modal opens or category changes
-  const loadSuggestions = async (category: string, title?: string) => {
+  // AI Statement Generator based on Topic Title & Defined Stakeholder Groups
+  const handleGenerateAIStatements = async () => {
+    const trimmedTitle = newTopicTitle.trim();
+    if (!trimmedTitle) {
+      setErrorMessage('נא להזין כותרת לזירה תחילה כדי שה-AI יוכל לנסח 8 היגדים לפי הכובעים שהוגדרו.');
+      return;
+    }
+
     setLoadingSuggestions(true);
+    setErrorMessage(null);
+    setAiSuccessMessage(null);
+
     try {
       const list = await fetchSuggestedStatements({
-        title: title || newTopicTitle,
-        category,
-        organization: newTopicOrg
+        title: trimmedTitle,
+        subtitle: newTopicSubtitle.trim(),
+        category: newTopicCategory,
+        organization: newTopicOrg.trim(),
+        groups: newTopicGroups
       });
-      setSuggestedStatements(list);
-      // Auto pre-select first 5 suggestions so the creation button is immediately active and not locked
-      setSelectedStatements(prev => prev.length === 0 ? list.slice(0, 5) : prev);
-    } catch (err) {
-      console.error('Failed to load suggestions:', err);
+
+      if (list && list.length > 0) {
+        setSuggestedStatements(list);
+        if (selectedStatements.length === 0) {
+          setSelectedStatements(list);
+          setAiSuccessMessage(`נוסחו בהצלחה 8 היגדים מאוזנים מנקודות המבט של ${newTopicGroups.length} הכובעים שהוגדרו! ההיגדים הוחלו לרשימה, ובאפשרותך לערוך, להוסיף או להסיר.`);
+        } else {
+          setAiSuccessMessage(`נוסחו 8 היגדים חדשים לפי ${newTopicGroups.length} הכובעים שהוגדרו. תוכל להחיל את כולם או להוסיף בודדים מתוך המאגר המוצע.`);
+        }
+      } else {
+        setErrorMessage('לא התקבלו היגדים מה-AI, אנא נסה שוב או נסח היגדים ידנית.');
+      }
+    } catch (err: any) {
+      console.error('Failed to generate AI statements:', err);
+      setErrorMessage(err.message || 'שגיאה ביצירת היגדים באמצעות AI. אנא נסה שוב או נסח היגדים ידנית.');
     } finally {
       setLoadingSuggestions(false);
     }
@@ -384,9 +410,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const handleOpenNewTopicModal = () => {
     setShowNewTopicModal(true);
     setErrorMessage(null);
-    if (suggestedStatements.length === 0) {
-      loadSuggestions(newTopicCategory, newTopicTitle);
-    }
+    setAiSuccessMessage(null);
+    setSelectedStatements([]);
+    setSuggestedStatements([]);
+    setCustomStatementInput('');
+    setEditingStatementIndex(null);
   };
 
   const handleOpenEditModal = (t: Topic) => {
@@ -742,7 +770,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   const handleCategoryChange = (cat: 'municipal' | 'mediation' | 'committee' | 'consulting') => {
     setNewTopicCategory(cat);
-    loadSuggestions(cat, newTopicTitle);
   };
 
   const handleAddSuggestedStatement = (text: string) => {
@@ -756,6 +783,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
     const toAdd = suggestedStatements.filter(s => !selectedStatements.includes(s));
     setSelectedStatements(prev => [...prev, ...toAdd]);
     setErrorMessage(null);
+  };
+
+  const handleReplaceWithSuggestions = () => {
+    if (suggestedStatements.length > 0) {
+      setSelectedStatements([...suggestedStatements]);
+      setErrorMessage(null);
+    }
   };
 
   const handleAddCustomStatement = () => {
@@ -772,8 +806,31 @@ export const AdminView: React.FC<AdminViewProps> = ({
     }
   };
 
+  const handleStartEditStatement = (index: number) => {
+    setEditingStatementIndex(index);
+    setEditingStatementText(selectedStatements[index]);
+  };
+
+  const handleSaveStatementEdit = (index: number) => {
+    if (!editingStatementText.trim()) return;
+    const updated = [...selectedStatements];
+    updated[index] = editingStatementText.trim();
+    setSelectedStatements(updated);
+    setEditingStatementIndex(null);
+    setEditingStatementText('');
+  };
+
+  const handleCancelStatementEdit = () => {
+    setEditingStatementIndex(null);
+    setEditingStatementText('');
+  };
+
   const handleRemoveStatement = (index: number) => {
     setSelectedStatements(prev => prev.filter((_, i) => i !== index));
+    if (editingStatementIndex === index) {
+      setEditingStatementIndex(null);
+      setEditingStatementText('');
+    }
   };
 
   const handleStatusChange = async (id: number, newStatus: 'approved' | 'rejected' | 'pending') => {
@@ -819,7 +876,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     }
 
     if (selectedStatements.length < 5) {
-      setErrorMessage(`חובה להגדיר לפחות 5 היגדי פתיחה (כרגע הוגדרו ${selectedStatements.length}). בחר מההיגדים המוצעים מטה או הקלד היגדים משלך.`);
+      setErrorMessage(`חובה להגדיר לפחות 5 היגדי פתיחה (כרגע הוגדרו ${selectedStatements.length}). נסח היגדים משלך ו/או לחץ על "צור 8 היגדים ב-AI לפי הכובעים".`);
       return;
     }
 
@@ -851,6 +908,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
       setShowNewTopicModal(false);
       setSelectedStatements([]);
+      setSuggestedStatements([]);
+      setAiSuccessMessage(null);
+      setEditingStatementIndex(null);
       setNewTopicTitle('');
       setNewTopicSubtitle('');
       setNewTopicType('weekly');
@@ -981,14 +1041,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+    <div className="w-full max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6">
       
-      {/* Editorial Navigation Tabs & Cloud Status Indicator */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+      {/* Editorial Navigation Tabs */}
+      <div className="pb-2 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-none w-full -mx-1 px-1">
           <button
             onClick={() => setAdminSubTab('moderation')}
-            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+            className={`shrink-0 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer active:scale-95 ${
               adminSubTab === 'moderation'
                 ? 'bg-amber-500 text-slate-950 shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1000,7 +1060,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           <button
             onClick={() => setAdminSubTab('report')}
-            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+            className={`shrink-0 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer active:scale-95 ${
               adminSubTab === 'report'
                 ? 'bg-purple-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1012,7 +1072,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           <button
             onClick={() => setAdminSubTab('results')}
-            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+            className={`shrink-0 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer active:scale-95 ${
               adminSubTab === 'results'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1024,7 +1084,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           <button
             onClick={() => setAdminSubTab('topics')}
-            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+            className={`shrink-0 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer active:scale-95 ${
               adminSubTab === 'topics'
                 ? 'bg-blue-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1036,7 +1096,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           <button
             onClick={() => setAdminSubTab('observability')}
-            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+            className={`shrink-0 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer active:scale-95 ${
               adminSubTab === 'observability'
                 ? 'bg-indigo-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1048,7 +1108,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           <button
             onClick={() => setAdminSubTab('embed')}
-            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+            className={`shrink-0 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer active:scale-95 ${
               adminSubTab === 'embed'
                 ? 'bg-slate-800 text-white shadow-sm border border-slate-700'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1057,14 +1117,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
             <Code2 className="w-4 h-4" />
             <span>קודי הטמעה</span>
           </button>
-        </div>
-
-        {/* Online Cloud Connection Indicator Badge */}
-        <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
-          <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-bold text-xs shadow-2xs">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-            <span>סנכרון ענן פעיל</span>
-          </span>
         </div>
       </div>
 
@@ -1354,8 +1406,194 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
             </div>
 
-            {/* MASTER TOPICS TABLE */}
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900">
+            {/* MASTER TOPICS - MOBILE CARDS VIEW (md:hidden) */}
+            <div className="md:hidden space-y-3.5">
+              {(() => {
+                const list = sortTopicsByLifecycle(topics).filter(t => {
+                  const lc = getTopicLifecycle(t);
+                  if (topicFilter !== 'all' && lc.status !== topicFilter) return false;
+                  if (topicSearchQuery.trim()) {
+                    const q = topicSearchQuery.toLowerCase();
+                    const m1 = t.title?.toLowerCase().includes(q);
+                    const m2 = t.organization?.toLowerCase().includes(q);
+                    const m3 = t.subtitle?.toLowerCase().includes(q);
+                    if (!m1 && !m2 && !m3) return false;
+                  }
+                  return true;
+                });
+
+                if (list.length === 0) {
+                  return (
+                    <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-400">
+                      <Layers className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                      <p className="font-bold text-xs">לא נמצאו זירות תואמות לסינון הנבחר</p>
+                      {topicFilter !== 'all' && (
+                        <button
+                          onClick={() => setTopicFilter('all')}
+                          className="mt-2 text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline"
+                        >
+                          הצג את כל הזירות
+                        </button>
+                      )}
+                    </div>
+                  );
+                }
+
+                return list.map(t => {
+                  const lc = getTopicLifecycle(t);
+                  const isCurrent = t.id === currentTopic.id;
+                  const tVotes = t.stats?.totalVotes || 0;
+                  const tStatements = t.stats?.statementsCount || 0;
+
+                  return (
+                    <div
+                      key={t.id}
+                      className={`p-4 rounded-2xl border transition-all space-y-3 ${
+                        isCurrent
+                          ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-400 dark:border-amber-700/60 shadow-sm ring-1 ring-amber-400/40'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xs'
+                      }`}
+                    >
+                      {/* Top Badges */}
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {isCurrent && (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-400 text-slate-950 shadow-2xs">
+                              במיקוד כעת
+                            </span>
+                          )}
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${lc.badgeClass}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${lc.dotClass}`} />
+                            <span>{lc.label}</span>
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                            t.topic_type === 'special'
+                              ? 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800'
+                              : 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                          }`}>
+                            {t.topic_type === 'special' ? '⚡ שלא מן המניין' : '📅 שבועית'}
+                          </span>
+                          <button
+                            onClick={() => handleToggleTopicType(t)}
+                            className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                            title="החלף סוג זירה"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Title & Organization */}
+                      <div>
+                        <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                          {t.organization}
+                        </div>
+                        <h4 className="font-black text-sm text-slate-900 dark:text-white leading-snug mt-0.5">
+                          {t.title}
+                        </h4>
+                        {t.subtitle && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5 leading-relaxed">
+                            {t.subtitle}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Schedule and Stats Box */}
+                      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-100 dark:border-slate-800 text-[11px] space-y-1.5">
+                        <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                          <span className="flex items-center gap-1 font-bold">
+                            <Users className="w-3.5 h-3.5 text-blue-500" />
+                            <span>{tVotes} הצבעות</span>
+                          </span>
+                          <span>•</span>
+                          <span className="flex items-center gap-1 font-bold">
+                            <FileText className="w-3.5 h-3.5 text-purple-500" />
+                            <span>{tStatements} היגדים</span>
+                          </span>
+                        </div>
+
+                        {lc.status !== 'draft' ? (
+                          <div className="pt-1.5 border-t border-slate-200/50 dark:border-slate-800/80 grid grid-cols-1 gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+                            <div>עלייה: <strong className="text-slate-700 dark:text-slate-300">{lc.startsAtFormatted || 'מיידי'}</strong></div>
+                            <div>נעילת היגדים: <strong className="text-slate-700 dark:text-slate-300">{lc.submissionsCloseFormatted || 'פתוח'}</strong></div>
+                            <div>סגירה: <strong className="text-slate-700 dark:text-slate-300">{lc.closesAtFormatted || 'ללא תאריך סגירה'}</strong></div>
+                          </div>
+                        ) : (
+                          <div className="pt-1 text-[10px] text-slate-400 italic">טרם נקבע מועד שידור (במאגר)</div>
+                        )}
+                      </div>
+
+                      {/* Action Buttons: Touch-friendly grid */}
+                      <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenManageTopic(t)}
+                            className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
+                          >
+                            <CalendarClock className="w-3.5 h-3.5 shrink-0" />
+                            <span>ניהול ותזמון</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectTopic(t.id);
+                              if (onNavigateToVote) onNavigateToVote();
+                            }}
+                            className="py-2.5 px-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 active:scale-95 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5 shrink-0" />
+                            <span>שאלון תושב 👁️</span>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {!isCurrent ? (
+                            <button
+                              type="button"
+                              onClick={() => onSelectTopic(t.id)}
+                              className="flex-1 py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-300 text-xs font-bold transition text-center cursor-pointer"
+                            >
+                              בחר זירה ללוח
+                            </button>
+                          ) : (
+                            <div className="flex-1 py-2 px-3 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-xs font-bold text-center">
+                              ✓ במיקוד בלוח
+                            </div>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditModal(t)}
+                            className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-600 dark:text-slate-300 transition cursor-pointer"
+                            title="ערוך הגדרות זירה"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTopic(t.id, t.title)}
+                            disabled={topics.length <= 1}
+                            className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 active:scale-95 text-rose-600 dark:text-rose-400 transition disabled:opacity-30 cursor-pointer"
+                            title="מחק זירה זו"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+
+            {/* MASTER TOPICS TABLE - DESKTOP VIEW (hidden md:block) */}
+            <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900">
               <div className="overflow-x-auto">
                 <table className="w-full text-right border-collapse">
                   <thead>
@@ -1896,8 +2134,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
             })()}
 
             {/* Quick Settings & Navigation in Modal */}
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap">
                 <span className="text-xs font-bold text-slate-500">שינוי סוג זירה:</span>
                 <button
                   onClick={async () => {
@@ -1905,24 +2143,24 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     const updatedT = topics.find(t => t.id === managingTopic.id);
                     if (updatedT) setManagingTopic({ ...updatedT, topic_type: updatedT.topic_type === 'special' ? 'weekly' : 'special' });
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-bold text-xs flex items-center gap-1.5 cursor-pointer active:scale-95"
                 >
                   <RefreshCw className="w-3 h-3" />
                   <span>{managingTopic.topic_type === 'special' ? 'העבר ל-📅 שבועית רגילה' : 'העבר ל-⚡ שלא מן המניין'}</span>
                 </button>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                 <button
                   onClick={() => {
                     const t = managingTopic;
                     setManagingTopic(null);
                     handleOpenEditModal(t);
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  className="flex-1 sm:flex-none justify-center px-3 py-2 sm:py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
-                  <span>ערוך הגדרות זירה</span>
+                  <span>ערוך הגדרות</span>
                 </button>
 
                 <button
@@ -1931,11 +2169,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     setManagingTopic(null);
                     setAdminSubTab('moderation');
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  className="flex-1 sm:flex-none justify-center px-3 py-2 sm:py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 active:scale-95 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
                   title="עבור למאגר ההיגדים והכובעים של זירה זו"
                 >
                   <Layers className="w-3.5 h-3.5" />
-                  <span>מאגר היגדים וכובעים ➔</span>
+                  <span>מאגר היגדים ➔</span>
                 </button>
 
                 {onNavigateToVote && (
@@ -1945,11 +2183,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       setManagingTopic(null);
                       onNavigateToVote();
                     }}
-                    className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    className="w-full sm:w-auto justify-center px-3.5 py-2 sm:py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                     title="מעבר מיידי לשאלון תושב של זירה זו (הצבעה וצפייה בכובעים ובהיגדים)"
                   >
                     <Eye className="w-3.5 h-3.5" />
-                    <span>מעבר לשאלון תושב ➔</span>
+                    <span>שאלון תושב 👁️</span>
                   </button>
                 )}
               </div>
@@ -2339,10 +2577,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
           </div>
 
           {/* Status Filter: אושרו / תור ממתין / נדחו */}
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold self-start sm:self-auto">
+          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold overflow-x-auto w-full sm:w-auto scrollbar-none">
             <button
               onClick={() => setStatusFilter('approved')}
-              className={`px-3.5 py-1.5 rounded-lg transition flex items-center gap-2 cursor-pointer ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer active:scale-95 ${
                 statusFilter === 'approved'
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -2356,7 +2594,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
             <button
               onClick={() => setStatusFilter('queue')}
-              className={`px-3.5 py-1.5 rounded-lg transition flex items-center gap-2 cursor-pointer ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer active:scale-95 ${
                 statusFilter === 'queue'
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -2370,7 +2608,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
             <button
               onClick={() => setStatusFilter('rejected')}
-              className={`px-3.5 py-1.5 rounded-lg transition flex items-center gap-2 cursor-pointer ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer active:scale-95 ${
                 statusFilter === 'rejected'
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -2384,7 +2622,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
             <button
               onClick={() => loadStatements()}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition cursor-pointer shrink-0"
               title="רענן מאגר היגדים"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -3282,91 +3520,228 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
 
               {/* Statements selection section */}
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-2">
                       <span>היגדי פתיחה להצבעה</span>
                       <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                        isMinimumMet
+                        statementsCount >= 8
+                          ? 'bg-purple-100 dark:bg-purple-950/70 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-800'
+                          : isMinimumMet
                           ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
                           : 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
                       }`}>
-                        {statementsCount} / 5 לפחות
+                        {statementsCount} / 5 לפחות {statementsCount < 8 ? '(יעד: 8)' : '✓ (8 הושלמו)'}
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                       {isMinimumMet 
-                        ? 'תנאי הסף להפעלת המשאל מולא בהצלחה! 👍' 
-                        : `חובה לבחור או להזין לפחות 5 היגדים (נותרו עוד ${5 - statementsCount})`}
+                        ? 'תנאי הסף להפעלת המשאל מולא! ניתן להוסיף או לערוך היגדים כרצונך.' 
+                        : `חובה להגדיר לפחות 5 היגדים לפתיחת הזירה (נותרו עוד ${5 - statementsCount})`}
                     </div>
                   </div>
 
                   <button
                     type="button"
-                    onClick={() => loadSuggestions(newTopicCategory, newTopicTitle)}
+                    onClick={handleGenerateAIStatements}
                     disabled={loadingSuggestions}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-xs font-bold hover:bg-purple-100 dark:hover:bg-purple-900/60 transition self-start sm:self-auto"
+                    className="flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 active:scale-95 disabled:opacity-50 text-white text-xs font-bold shadow-sm shadow-purple-500/20 transition cursor-pointer self-start sm:self-auto"
+                    title={`נסח 8 היגדים לפי ${newTopicGroups.length} הכובעים שהוגדרו`}
                   >
-                    <Sparkles className={`w-3.5 h-3.5 ${loadingSuggestions ? 'animate-spin' : ''}`} />
-                    <span>הצע היגדים ב-AI</span>
+                    <Sparkles className={`w-4 h-4 ${loadingSuggestions ? 'animate-spin' : ''}`} />
+                    <span>{loadingSuggestions ? 'מנסח 8 היגדים ב-AI...' : 'צור 8 היגדים ב-AI לפי הכובעים'}</span>
                   </button>
                 </div>
 
-                {/* Progress bar */}
+                {/* Progress bar towards 8 statements */}
                 <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
                   <div 
                     className={`h-full transition-all duration-300 ${
-                      isMinimumMet ? 'bg-emerald-500' : 'bg-amber-500'
+                      statementsCount >= 8 ? 'bg-purple-500' : isMinimumMet ? 'bg-emerald-500' : 'bg-amber-500'
                     }`}
-                    style={{ width: `${Math.min(100, (statementsCount / 5) * 100)}%` }}
+                    style={{ width: `${Math.min(100, (statementsCount / 8) * 100)}%` }}
                   />
                 </div>
 
-                {/* Selected statements list */}
-                {selectedStatements.length > 0 && (
-                  <div className="space-y-1.5 bg-slate-50 dark:bg-slate-950/60 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 max-h-48 overflow-y-auto">
-                    <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                      היגדים שנבחרו ({selectedStatements.length}):
+                {/* AI Success Feedback Message */}
+                {aiSuccessMessage && (
+                  <div className="p-3 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/80 text-purple-900 dark:text-purple-200 text-xs flex items-start justify-between gap-2 animate-in fade-in">
+                    <div className="flex items-start gap-2">
+                      <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
+                      <span className="leading-relaxed">{aiSuccessMessage}</span>
                     </div>
-                    {selectedStatements.map((text, idx) => (
-                      <div 
-                        key={idx} 
-                        className="flex items-start justify-between gap-2 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200"
-                      >
-                        <span className="shrink-0 font-bold text-amber-500">#{idx + 1}</span>
-                        <span className="flex-1 leading-snug">{text}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveStatement(idx)}
-                          className="text-slate-400 hover:text-rose-500 p-0.5 rounded transition"
-                          title="הסר היגד זה"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setAiSuccessMessage(null)}
+                      className="text-purple-500 hover:text-purple-700 dark:hover:text-purple-300 p-0.5"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 )}
 
-                {/* Suggested statements */}
-                {suggestedStatements.length > 0 && (
-                  <div className="space-y-2 bg-purple-50/50 dark:bg-purple-950/20 p-3.5 rounded-2xl border border-purple-200 dark:border-purple-900/40">
+                {/* Manual statement composer by the editor */}
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2">
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <Edit3 className="w-3.5 h-3.5 text-amber-500" />
+                      <span>ניסוח היגד מקורי ע"י העורך:</span>
+                    </span>
+                    <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                      עד 140 תווים
+                    </span>
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={customStatementInput}
+                      onChange={e => setCustomStatementInput(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomStatement();
+                        }
+                      }}
+                      placeholder="הקלד היגד עמדה חדש ולחץ על הוסף או Enter..."
+                      className="flex-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs focus:border-amber-500 outline-none font-medium"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomStatement}
+                      disabled={!customStatementInput.trim()}
+                      className="px-4 py-2 rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 dark:hover:bg-slate-600 disabled:opacity-40 text-white text-xs font-bold transition flex items-center gap-1.5 shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>הוסף היגד</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Selected statements list */}
+                {selectedStatements.length > 0 ? (
+                  <div className="space-y-2 bg-slate-50/80 dark:bg-slate-950/60 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 text-xs font-black text-purple-900 dark:text-purple-300">
-                        <Lightbulb className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                        <span>היגדים מומלצים לבחירה מהירה:</span>
+                      <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        היגדים שנבחרו לזירה ({selectedStatements.length}):
                       </div>
                       <button
                         type="button"
-                        onClick={handleAddAllSuggestions}
-                        className="text-[11px] font-bold text-purple-700 dark:text-purple-300 hover:underline"
+                        onClick={() => setSelectedStatements([])}
+                        className="text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:underline"
                       >
-                        + בחר את כל המוצעים ({suggestedStatements.length})
+                        איפוס רשימה
                       </button>
                     </div>
 
-                    <div className="space-y-1.5 max-h-52 overflow-y-auto">
+                    <div className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
+                      {selectedStatements.map((text, idx) => (
+                        <div 
+                          key={idx} 
+                          className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 transition"
+                        >
+                          {editingStatementIndex === idx ? (
+                            <div className="flex items-center gap-2">
+                              <span className="shrink-0 font-bold text-amber-500 text-xs">#{idx + 1}</span>
+                              <input
+                                type="text"
+                                value={editingStatementText}
+                                onChange={e => setEditingStatementText(e.target.value)}
+                                onKeyDown={e => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleSaveStatementEdit(idx);
+                                  } else if (e.key === 'Escape') {
+                                    handleCancelStatementEdit();
+                                  }
+                                }}
+                                className="flex-1 p-1.5 text-xs rounded-lg border border-amber-400 bg-white dark:bg-slate-950 text-slate-900 dark:text-white outline-none"
+                                autoFocus
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleSaveStatementEdit(idx)}
+                                className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition shrink-0"
+                                title="שמור שינוי"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleCancelStatementEdit}
+                                className="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition shrink-0"
+                                title="ביטול"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="shrink-0 font-bold text-amber-500 mt-0.5">#{idx + 1}</span>
+                              <span className="flex-1 leading-snug">{text}</span>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditStatement(idx)}
+                                  className="text-slate-400 hover:text-amber-500 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                  title="ערוך ניסוח היגד זה"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveStatement(idx)}
+                                  className="text-slate-400 hover:text-rose-500 p-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
+                                  title="הסר היגד זה"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 text-center space-y-1.5">
+                    <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      טרם נוסחו היגדי פתיחה לזירה
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                      באפשרותך לנסח היגדים עצמאית בשדה לעיל, או ללחוץ על כפתור <span className="font-bold text-purple-600 dark:text-purple-400">"צור 8 היגדים ב-AI לפי הכובעים"</span> כדי לקבל מערך מאוזן מכלל זוויות הראייה.
+                    </div>
+                  </div>
+                )}
+
+                {/* Suggested statements bank (when generated by AI) */}
+                {suggestedStatements.length > 0 && (
+                  <div className="space-y-2 bg-purple-50/50 dark:bg-purple-950/20 p-3.5 rounded-2xl border border-purple-200 dark:border-purple-900/40">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 text-xs font-black text-purple-900 dark:text-purple-300">
+                        <Lightbulb className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                        <span>מאגר 8 ההיגדים שנוסחו ע"י ה-AI לפי הכובעים:</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleReplaceWithSuggestions}
+                          className="text-[11px] font-bold text-purple-700 dark:text-purple-300 hover:underline"
+                        >
+                          החלף הכל ב-8 אלו
+                        </button>
+                        <span className="text-purple-300 dark:text-purple-700">•</span>
+                        <button
+                          type="button"
+                          onClick={handleAddAllSuggestions}
+                          className="text-[11px] font-bold text-purple-700 dark:text-purple-300 hover:underline"
+                        >
+                          + הוסף חסרים ({suggestedStatements.filter(s => !selectedStatements.includes(s)).length})
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 max-h-52 overflow-y-auto pr-0.5">
                       {suggestedStatements.map((item, idx) => {
                         const isAlreadySelected = selectedStatements.includes(item);
                         return (
@@ -3382,7 +3757,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             <span className="flex-1 leading-snug">"{item}"</span>
                             <span className="shrink-0 mt-0.5">
                               {isAlreadySelected ? (
-                                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 font-bold text-[11px]">
+                                  <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                  <span>נבחר</span>
+                                </span>
                               ) : (
                                 <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200 font-bold text-[11px]">
                                   <Plus className="w-3 h-3" />
@@ -3396,67 +3774,35 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     </div>
                   </div>
                 )}
-
-                {/* Add custom statement */}
-                <div className="space-y-1.5">
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                    או הוסף היגד מקורי משלך:
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={customStatementInput}
-                      onChange={e => setCustomStatementInput(e.target.value)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddCustomStatement();
-                        }
-                      }}
-                      placeholder="הקלד היגד חדש ולחץ על הוסף..."
-                      className="flex-1 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-xs focus:border-amber-500 outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddCustomStatement}
-                      disabled={!customStatementInput.trim()}
-                      className="px-4 py-2 rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 dark:hover:bg-slate-600 disabled:opacity-40 text-white text-xs font-bold transition flex items-center gap-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>הוסף היגד</span>
-                    </button>
-                  </div>
-                </div>
-
               </div>
 
               {/* Form buttons */}
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
-                <div className="text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-right">
                   {!isMinimumMet ? (
                     <span className="text-amber-600 dark:text-amber-400 font-bold">
                       ⚠️ נדרשים 5 היגדים לפחות לפתיחת הזירה
                     </span>
                   ) : (
-                    <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center justify-center sm:justify-start gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>הוגדרו {statementsCount} היגדים – מוכן לפתיחה!</span>
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setShowNewTopicModal(false)}
-                    className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold"
+                    className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-center transition"
                   >
                     ביטול
                   </button>
                   <button
                     type="submit"
                     disabled={creatingTopic || !isMinimumMet}
-                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 text-xs font-black shadow-md flex items-center gap-1.5 transition"
+                    className="flex-1 sm:flex-none justify-center px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 text-xs font-black shadow-md flex items-center gap-1.5 transition text-center"
                     title={!isMinimumMet ? 'חובה לבחור לפחות 5 היגדים' : 'לחץ לפתיחת הזירה'}
                   >
                     {creatingTopic ? 'פותח זירה...' : 'צור זירה והתחל משאל'}
@@ -3751,18 +4097,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setShowEditTopicModal(false)}
-                  className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold"
+                  className="px-4 py-2.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-center transition"
                 >
                   ביטול
                 </button>
                 <button
                   type="submit"
                   disabled={updatingTopic}
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-md flex items-center gap-1.5 transition"
+                  className="justify-center px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-black shadow-md flex items-center gap-1.5 transition text-center"
                 >
                   {updatingTopic ? 'מעדכן...' : 'שמור שינויים'}
                 </button>

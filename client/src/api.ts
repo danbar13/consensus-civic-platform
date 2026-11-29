@@ -299,15 +299,23 @@ export async function generateAIReport(topicId: string, templateType: 'press' | 
 
 export async function fetchSuggestedStatements(data: {
   title: string;
-  category: string;
+  subtitle?: string;
+  category?: string;
   organization?: string;
+  groups?: Array<{ id: string; label: string; color?: string }>;
 }): Promise<string[]> {
   const res = await fetch(`${API_BASE}/ai/suggest-statements`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 
+      'Content-Type': 'application/json',
+      ...getAuthHeaders()
+    },
     body: JSON.stringify(data)
   });
-  if (!res.ok) throw new Error('Failed to fetch suggested statements');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to fetch suggested statements');
+  }
   const json = await res.json();
   return json.statements || [];
 }

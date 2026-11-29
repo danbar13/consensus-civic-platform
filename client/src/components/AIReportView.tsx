@@ -172,7 +172,7 @@ export const AIReportView: React.FC<AIReportViewProps> = ({ topic, analytics, da
     : (analytics?.statements || []).filter(s => s.is_seed || s.is_anchor).slice(5, 7);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+    <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6">
       
       {/* Top Banner / Template Selector */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4 transition-colors">
@@ -329,7 +329,7 @@ export const AIReportView: React.FC<AIReportViewProps> = ({ topic, analytics, da
         {/* 🖼️ CAPTURED INFOGRAPHIC BOARD CONTAINER (This element is converted to JPEG/PNG) */}
         <div 
           ref={infographicsRef}
-          className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-800 space-y-6 text-slate-900 dark:text-white"
+          className="p-4 sm:p-8 rounded-2xl bg-white dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-800 space-y-4 sm:space-y-6 text-slate-900 dark:text-white"
           style={{ direction: 'rtl' }}
         >
           {/* Header of the Infographic with YomYom & DANBAR Branding */}

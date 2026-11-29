@@ -69,7 +69,7 @@ export const ConsensusDashboard: React.FC<ConsensusDashboardProps> = ({
   });
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 space-y-8">
+    <div className="w-full max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-6 sm:space-y-8">
       
       {/* 1. KPI SUMMARY CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -328,10 +328,10 @@ export const ConsensusDashboard: React.FC<ConsensusDashboardProps> = ({
           </div>
 
           {/* Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl self-start sm:self-auto text-xs font-bold">
+          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl overflow-x-auto w-full sm:w-auto scrollbar-none text-xs font-bold">
             <button
               onClick={() => setFilterMode('all')}
-              className={`px-3 py-1.5 rounded-lg transition ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg transition active:scale-95 cursor-pointer ${
                 filterMode === 'all' 
                   ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs' 
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -341,7 +341,7 @@ export const ConsensusDashboard: React.FC<ConsensusDashboardProps> = ({
             </button>
             <button
               onClick={() => setFilterMode('iron')}
-              className={`px-3 py-1.5 rounded-lg transition ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg transition active:scale-95 cursor-pointer ${
                 filterMode === 'iron' 
                   ? 'bg-blue-600 text-white shadow-xs' 
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -351,7 +351,7 @@ export const ConsensusDashboard: React.FC<ConsensusDashboardProps> = ({
             </button>
             <button
               onClick={() => setFilterMode('community')}
-              className={`px-3 py-1.5 rounded-lg transition ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg transition active:scale-95 cursor-pointer ${
                 filterMode === 'community' 
                   ? 'bg-purple-600 text-white shadow-xs' 
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -361,7 +361,7 @@ export const ConsensusDashboard: React.FC<ConsensusDashboardProps> = ({
             </button>
             <button
               onClick={() => setFilterMode('bridging')}
-              className={`px-3 py-1.5 rounded-lg transition ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg transition active:scale-95 cursor-pointer ${
                 filterMode === 'bridging' 
                   ? 'bg-emerald-600 text-white shadow-xs' 
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -371,7 +371,7 @@ export const ConsensusDashboard: React.FC<ConsensusDashboardProps> = ({
             </button>
             <button
               onClick={() => setFilterMode('divisive')}
-              className={`px-3 py-1.5 rounded-lg transition ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg transition active:scale-95 cursor-pointer ${
                 filterMode === 'divisive' 
                   ? 'bg-amber-600 text-white shadow-xs' 
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'

@@ -98,7 +98,7 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ onOp
       {/* Floating Accessibility Panel */}
       {isOpen && (
         <div 
-          className="fixed bottom-20 left-5 z-40 w-72 sm:w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 text-slate-800 dark:text-slate-100 animate-in slide-in-from-bottom-5 duration-200"
+          className="fixed bottom-20 left-3 sm:left-5 z-40 max-w-[calc(100vw-24px)] w-72 sm:w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 text-slate-800 dark:text-slate-100 animate-in slide-in-from-bottom-5 duration-200"
           dir="rtl"
           role="region"
           aria-label="התאמות נגישות"
