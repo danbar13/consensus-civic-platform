@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { Topic, Statement } from '../types';
 import { getDefaultTopic } from '../topicLifecycle';
 import { submitVote, submitStatement } from '../api';
@@ -21,7 +21,8 @@ import {
   Clock,
   Lock,
   BarChart3,
-  Compass
+  Compass,
+  X
 } from 'lucide-react';
 
 interface VoteViewProps {
@@ -54,6 +55,8 @@ export const VoteView: React.FC<VoteViewProps> = ({
   onReturnToPitch
 }) => {
   const [microInsight, setMicroInsight] = useState<{ text: string; percent: number } | null>(null);
+  const microInsightTimerRef = useRef<any>(null);
+  const [selectedStatementId, setSelectedStatementId] = useState<number | null>(null);
   const [votesAccordionOpen, setVotesAccordionOpen] = useState(false);
   const [topicsAccordionOpen, setTopicsAccordionOpen] = useState(false);
   const liveActiveTopic = getDefaultTopic(topics);
@@ -86,7 +89,8 @@ export const VoteView: React.FC<VoteViewProps> = ({
   const unvotedCommunity = communityStatements.filter(s => userVotes[s.id] === undefined);
 
   const isSeedComplete = seedStatements.length > 0 && unvotedSeed.length === 0;
-  const isCompletedVoter = isSeedComplete && (!viewingCommunityTier || unvotedCommunity.length === 0);
+  // If user explicitly selected an statement to review/vote, do not lock into completed view
+  const isCompletedVoter = isSeedComplete && (!viewingCommunityTier || unvotedCommunity.length === 0) && selectedStatementId === null;
 
   const formatShortTopicTitle = (fullTitle: string) => {
     if (fullTitle.includes(':')) {
@@ -105,14 +109,24 @@ export const VoteView: React.FC<VoteViewProps> = ({
   let currentStatement: Statement | null = null;
   let isCurrentTierSeed = true;
 
-  if (!isSeedComplete) {
-    currentStatement = unvotedSeed[0] || null;
-    isCurrentTierSeed = true;
-  } else if (viewingCommunityTier && unvotedCommunity.length > 0) {
-    currentStatement = unvotedCommunity[0] || null;
-    isCurrentTierSeed = false;
-  } else {
-    currentStatement = null;
+  if (selectedStatementId !== null) {
+    const selectedSt = approvedStatements.find(s => s.id === selectedStatementId);
+    if (selectedSt) {
+      currentStatement = selectedSt;
+      isCurrentTierSeed = Boolean(selectedSt.is_seed || selectedSt.is_anchor);
+    }
+  }
+
+  if (!currentStatement) {
+    if (!isSeedComplete) {
+      currentStatement = unvotedSeed[0] || null;
+      isCurrentTierSeed = true;
+    } else if (viewingCommunityTier && unvotedCommunity.length > 0) {
+      currentStatement = unvotedCommunity[0] || null;
+      isCurrentTierSeed = false;
+    } else {
+      currentStatement = null;
+    }
   }
 
   const seedTotal = seedStatements.length || 8;
@@ -146,6 +160,11 @@ export const VoteView: React.FC<VoteViewProps> = ({
   const handleVote = (statementId: number, voteVal: number) => {
     if (isClosed) return;
 
+    // If voting on the explicitly selected statement, clear the manual selection so flow continues
+    if (selectedStatementId === statementId) {
+      setSelectedStatementId(null);
+    }
+
     // 1. Immediately advance to next statement or complete state in 0 milliseconds
     onVoteCast(statementId, voteVal);
 
@@ -160,11 +179,14 @@ export const VoteView: React.FC<VoteViewProps> = ({
     })
       .then(res => {
         if (res?.microInsight) {
+          if (microInsightTimerRef.current) {
+            clearTimeout(microInsightTimerRef.current);
+          }
           setMicroInsight({
             text: res.microInsight.text,
             percent: res.microInsight.supportPercent
           });
-          setTimeout(() => {
+          microInsightTimerRef.current = setTimeout(() => {
             setMicroInsight(null);
           }, 2400);
         }
@@ -313,13 +335,13 @@ export const VoteView: React.FC<VoteViewProps> = ({
 
   // Render Helpers for Clean Modular Layout
   const renderVotesList = () => {
-    // Show all approved statements (both voted statements and newly approved community statements)
-    // Sort unvoted community statements to the top so the user immediately sees what is awaiting their vote
+    // Stable ordering: Seed statements first (in original order by ID), then community statements (by ID)
+    // Preserves order so clicking a vote NEVER shifts rows under the user's fingers!
     const displayStatements = [...approvedStatements].sort((a, b) => {
-      const aVoted = userVotes[a.id] !== undefined;
-      const bVoted = userVotes[b.id] !== undefined;
-      if (!aVoted && bVoted) return -1;
-      if (aVoted && !bVoted) return 1;
+      const aIsSeed = Boolean(a.is_seed || a.is_anchor);
+      const bIsSeed = Boolean(b.is_seed || b.is_anchor);
+      if (aIsSeed && !bIsSeed) return -1;
+      if (!aIsSeed && bIsSeed) return 1;
       return a.id - b.id;
     });
 
@@ -332,90 +354,116 @@ export const VoteView: React.FC<VoteViewProps> = ({
     }
 
     return (
-      <div className="divide-y divide-slate-100 dark:divide-slate-800 p-4 pt-1 max-h-96 overflow-y-auto space-y-2">
+      <div className="divide-y divide-slate-100 dark:divide-slate-800 p-3 sm:p-4 pt-1 max-h-96 overflow-y-auto space-y-2 touch-manipulation">
         {displayStatements.map(st => {
           const voteRecord = userVotes[st.id];
           const hasVoted = voteRecord !== undefined;
           const currentVote = hasVoted ? voteRecord.vote : undefined;
           const isSeed = st.is_seed || st.is_anchor;
+          const isSelected = currentStatement?.id === st.id;
 
           return (
             <div 
               key={st.id} 
-              className={`pt-3 pb-2.5 px-2 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                !hasVoted 
-                  ? 'bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200/90 dark:border-purple-800/80 shadow-2xs' 
-                  : ''
+              onClick={() => {
+                setSelectedStatementId(st.id);
+                // Scroll smoothly to the main voting card at the top
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`p-3 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors cursor-pointer touch-manipulation select-none ${
+                isSelected
+                  ? 'bg-blue-50/90 dark:bg-blue-950/60 border-2 border-blue-500 shadow-sm'
+                  : !hasVoted 
+                  ? 'bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200/90 dark:border-purple-800/80 shadow-2xs hover:bg-purple-100/70 dark:hover:bg-purple-950/70' 
+                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
               }`}
             >
               <div className="text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 flex-1 pl-2">
-                <div className="flex items-center gap-1.5 mb-1 flex-wrap">
+                <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
                   <span className="text-[10px] text-slate-400 font-bold">#{st.id}</span>
                   {isSeed ? (
-                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40">
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/40">
                       8 היגדי ברזל
                     </span>
                   ) : (
-                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-800">
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-800">
                       היגד קהילה
                     </span>
                   )}
 
                   {!hasVoted ? (
-                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 flex items-center gap-1 animate-pulse shadow-2xs">
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 flex items-center gap-1 shadow-2xs">
                       <Sparkles className="w-2.5 h-2.5" />
-                      <span>היגד חדש • טרם הצבעת</span>
+                      <span>טרם הצבעת</span>
                     </span>
                   ) : (
-                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.2 rounded">
+                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/50">
                       הצבעתך נקלטה ✓
                     </span>
                   )}
+
+                  {isSelected && (
+                    <span className="text-[10px] font-black text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/40 px-2 py-0.5 rounded-full border border-blue-300 dark:border-blue-700">
+                      נבחר להצבעה בכרטיס הראשי 👆
+                    </span>
+                  )}
                 </div>
-                <div className={!hasVoted ? 'font-bold text-slate-900 dark:text-white' : ''}>
+                <div className={`leading-snug ${!hasVoted ? 'font-bold text-slate-900 dark:text-white' : ''}`}>
                   {st.text}
                 </div>
               </div>
 
               {/* Vote Buttons Mini */}
-              <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+              <div 
+                className="flex items-center gap-1.5 shrink-0 self-end sm:self-center touch-manipulation"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <button
                   type="button"
-                  onClick={() => handleVote(st.id, 1)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleVote(st.id, 1);
+                  }}
                   disabled={isClosed}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer touch-manipulation active:scale-95 ${
                     isClosed ? 'opacity-50 cursor-not-allowed ' : ''
                   }${
                     currentVote === 1
                       ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-slate-700'
                   }`}
                 >
-                  <ThumbsUp className="w-3 h-3" />
+                  <ThumbsUp className="w-3.5 h-3.5" />
                   <span>מסכים</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => handleVote(st.id, -1)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleVote(st.id, -1);
+                  }}
                   disabled={isClosed}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer touch-manipulation active:scale-95 ${
                     isClosed ? 'opacity-50 cursor-not-allowed ' : ''
                   }${
                     currentVote === -1
                       ? 'bg-rose-600 text-white shadow-xs'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-slate-700'
                   }`}
                 >
-                  <ThumbsDown className="w-3 h-3" />
+                  <ThumbsDown className="w-3.5 h-3.5" />
                   <span>מתנגד</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => handleVote(st.id, 0)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleVote(st.id, 0);
+                  }}
                   disabled={isClosed}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer touch-manipulation active:scale-95 ${
                     isClosed ? 'opacity-50 cursor-not-allowed ' : ''
                   }${
                     currentVote === 0
@@ -423,7 +471,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
                 >
-                  <SkipForward className="w-3 h-3" />
+                  <SkipForward className="w-3.5 h-3.5" />
                   <span>דילוג</span>
                 </button>
               </div>
@@ -933,10 +981,14 @@ export const VoteView: React.FC<VoteViewProps> = ({
           </div>
         )}
 
-        {/* Real-time Confirmation Toast / Micro-Insight */}
+        {/* Real-time Confirmation Toast / Micro-Insight (Fixed bottom pill, 0px layout shift) */}
         {microInsight && (
-          <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-emerald-900 dark:text-emerald-200 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 animate-in fade-in slide-in-from-top-2 duration-150 shadow-xs">
-            <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <div 
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 py-2.5 bg-slate-900/95 dark:bg-slate-800/95 text-white backdrop-blur-md border border-emerald-500/40 rounded-full shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-4 duration-200"
+          >
+            <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>ההצבעה נקלטה בהצלחה! {microInsight.text}</span>
           </div>
         )}
@@ -1365,10 +1417,14 @@ export const VoteView: React.FC<VoteViewProps> = ({
         </div>
       </div>
 
-      {/* Real-time Confirmation Toast / Micro-Insight */}
+      {/* Real-time Confirmation Toast / Micro-Insight (Fixed bottom pill, 0px layout shift) */}
       {microInsight && (
-        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-emerald-900 dark:text-emerald-200 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 animate-in fade-in slide-in-from-top-2 duration-150 shadow-xs">
-          <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+        <div 
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 py-2.5 bg-slate-900/95 dark:bg-slate-800/95 text-white backdrop-blur-md border border-emerald-500/40 rounded-full shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-4 duration-200"
+        >
+          <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>ההצבעה נקלטה בהצלחה! {microInsight.text}</span>
         </div>
       )}
@@ -1377,14 +1433,37 @@ export const VoteView: React.FC<VoteViewProps> = ({
       {currentStatement && (
         <div 
           key={currentStatement.id} 
-          className={`bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-md border relative overflow-hidden transition-all animate-in fade-in slide-in-from-right-3 duration-150 ${
+          className={`bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-8 shadow-md border relative overflow-hidden transition-all touch-manipulation ${
             isCurrentTierSeed 
               ? 'border-slate-200 dark:border-slate-800' 
               : 'border-purple-200 dark:border-purple-900/60 ring-2 ring-purple-100 dark:ring-purple-950/40'
           }`}
         >
+          {/* If an statement was manually selected from the list */}
+          {selectedStatementId !== null && (
+            <div className="mb-4 flex items-center justify-between p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/60 text-xs font-bold text-blue-900 dark:text-blue-200">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span>🎯 היגד נבחר לעיון ולהצבעה #{currentStatement.id}</span>
+                {userVotes[currentStatement.id] !== undefined && (
+                  <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    (הצבעתך הנוכחית: {userVotes[currentStatement.id].vote === 1 ? 'מסכים ✓' : userVotes[currentStatement.id].vote === -1 ? 'מתנגד ✗' : 'דילוג'})
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedStatementId(null)}
+                className="flex items-center gap-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer px-2 py-0.5 rounded-lg hover:bg-white dark:hover:bg-slate-800 transition"
+                title="סגור חזרה לסדר הרגיל"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>סגור</span>
+              </button>
+            </div>
+          )}
+
           {/* Card Top Pill */}
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-5">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-4 sm:mb-5">
             {isCurrentTierSeed ? (
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-1 bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 rounded-lg font-black border border-blue-200 dark:border-blue-800/60 flex items-center gap-1">
@@ -1419,24 +1498,24 @@ export const VoteView: React.FC<VoteViewProps> = ({
             </div>
           </div>
 
-          {/* Statement Text */}
-          <div className="min-h-[140px] flex items-center justify-center text-center px-2 py-4">
-            <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-50 leading-relaxed max-w-2xl">
+          {/* Statement Text - Stable Min Height to eliminate jumping */}
+          <div className="min-h-[160px] sm:min-h-[180px] flex items-center justify-center text-center px-2 py-4">
+            <p className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-slate-50 leading-relaxed max-w-2xl select-none">
               "{currentStatement.text}"
             </p>
           </div>
 
-          {/* Action Buttons: Agree, Disagree, Pass */}
+          {/* Action Buttons: Agree, Disagree, Pass - Immediate single-touch registration */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-3.5 border-t border-slate-100 dark:border-slate-800">
             {/* Agree Button */}
             <button
               type="button"
               onClick={() => handleVote(currentStatement!.id, 1)}
               disabled={isClosed}
-              className={`flex flex-col sm:flex-row items-center justify-center text-center gap-1.5 sm:gap-2 py-3.5 sm:py-4 px-1.5 sm:px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-base shadow-md shadow-emerald-700/20 transition cursor-pointer select-none group ${isClosed ? 'opacity-40 cursor-not-allowed' : ''}`}
+              className={`flex flex-col sm:flex-row items-center justify-center text-center gap-1.5 sm:gap-2 py-3.5 sm:py-4 px-1.5 sm:px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-base shadow-md shadow-emerald-700/20 transition cursor-pointer select-none group touch-manipulation ${isClosed ? 'opacity-40 cursor-not-allowed' : ''}`}
               title={isClosed ? 'המשאל נסגר להצבעות' : ''}
             >
-              <ThumbsUp className="w-5 h-5 group-hover:scale-110 transition-transform shrink-0" />
+              <ThumbsUp className="w-5 h-5 transition-transform shrink-0 sm:group-hover:scale-110" />
               <span className="leading-tight">מסכים</span>
               <span className="hidden lg:inline text-[11px] opacity-75 font-normal mr-1">
                 (חץ ימין)
@@ -1448,10 +1527,10 @@ export const VoteView: React.FC<VoteViewProps> = ({
               type="button"
               onClick={() => handleVote(currentStatement!.id, -1)}
               disabled={isClosed}
-              className={`flex flex-col sm:flex-row items-center justify-center text-center gap-1.5 sm:gap-2 py-3.5 sm:py-4 px-1.5 sm:px-3 rounded-2xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-base shadow-md shadow-rose-700/20 transition cursor-pointer select-none group ${isClosed ? 'opacity-40 cursor-not-allowed' : ''}`}
+              className={`flex flex-col sm:flex-row items-center justify-center text-center gap-1.5 sm:gap-2 py-3.5 sm:py-4 px-1.5 sm:px-3 rounded-2xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-base shadow-md shadow-rose-700/20 transition cursor-pointer select-none group touch-manipulation ${isClosed ? 'opacity-40 cursor-not-allowed' : ''}`}
               title={isClosed ? 'המשאל נסגר להצבעות' : ''}
             >
-              <ThumbsDown className="w-5 h-5 group-hover:scale-110 transition-transform shrink-0" />
+              <ThumbsDown className="w-5 h-5 transition-transform shrink-0 sm:group-hover:scale-110" />
               <span className="leading-tight">לא מסכים</span>
               <span className="hidden lg:inline text-[11px] opacity-75 font-normal mr-1">
                 (חץ שמאל)
@@ -1463,10 +1542,10 @@ export const VoteView: React.FC<VoteViewProps> = ({
               type="button"
               onClick={() => handleVote(currentStatement!.id, 0)}
               disabled={isClosed}
-              className={`flex flex-col sm:flex-row items-center justify-center text-center gap-1.5 sm:gap-2 py-3.5 sm:py-4 px-1.5 sm:px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-base transition cursor-pointer select-none group ${isClosed ? 'opacity-40 cursor-not-allowed' : ''}`}
+              className={`flex flex-col sm:flex-row items-center justify-center text-center gap-1.5 sm:gap-2 py-3.5 sm:py-4 px-1.5 sm:px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-base transition cursor-pointer select-none group touch-manipulation ${isClosed ? 'opacity-40 cursor-not-allowed' : ''}`}
               title={isClosed ? 'המשאל נסגר להצבעות' : ''}
             >
-              <SkipForward className="w-5 h-5 text-slate-500 dark:text-slate-400 group-hover:scale-110 transition-transform shrink-0" />
+              <SkipForward className="w-5 h-5 text-slate-500 dark:text-slate-400 transition-transform shrink-0 sm:group-hover:scale-110" />
               <span className="leading-tight">מדלג / ניטרלי</span>
               <span className="hidden lg:inline text-[11px] text-slate-400 dark:text-slate-500 font-normal mr-1">
                 (רווח)
