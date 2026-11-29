@@ -13,6 +13,7 @@ import {
   updateTopic,
   deleteTopic,
   fetchSuggestedStatements,
+  refineStatement,
   verifyAdminPassword,
   fetchAIStats,
   getAdminToken,
@@ -174,6 +175,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [aiSuccessMessage, setAiSuccessMessage] = useState<string | null>(null);
   const [editingStatementIndex, setEditingStatementIndex] = useState<number | null>(null);
   const [editingStatementText, setEditingStatementText] = useState('');
+  const [editorGuidance, setEditorGuidance] = useState('');
+  const [refiningIndex, setRefiningIndex] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [creatingTopic, setCreatingTopic] = useState(false);
 
@@ -360,14 +363,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
       setSelectedStatements([]);
       setSuggestedStatements([]);
       setCustomStatementInput('');
+      setEditorGuidance('');
       setEditingStatementIndex(null);
+      setRefiningIndex(null);
       if (onResetTriggerNewTopic) {
         onResetTriggerNewTopic();
       }
     }
   }, [triggerNewTopicModal]);
 
-  // AI Statement Generator based on Topic Title & Defined Stakeholder Groups
+  // AI Statement Generator based on Topic Title, Defined Groups & Editor Guidance
   const handleGenerateAIStatements = async () => {
     const trimmedTitle = newTopicTitle.trim();
     if (!trimmedTitle) {
@@ -385,16 +390,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
         subtitle: newTopicSubtitle.trim(),
         category: newTopicCategory,
         organization: newTopicOrg.trim(),
-        groups: newTopicGroups
+        groups: newTopicGroups,
+        guidance: editorGuidance.trim()
       });
 
       if (list && list.length > 0) {
         setSuggestedStatements(list);
         if (selectedStatements.length === 0) {
           setSelectedStatements(list);
-          setAiSuccessMessage(`נוסחו בהצלחה 8 היגדים מאוזנים מנקודות המבט של ${newTopicGroups.length} הכובעים שהוגדרו! ההיגדים הוחלו לרשימה, ובאפשרותך לערוך, להוסיף או להסיר.`);
+          setAiSuccessMessage(`נוסחו בהצלחה 8 היגדים קונקרטיים מנקודות המבט של ${newTopicGroups.length} הכובעים ובהתאם להנחיות העורך! ההיגדים הוחלו לרשימה, ובאפשרותך לערוך, לחדד או להסיר.`);
         } else {
-          setAiSuccessMessage(`נוסחו 8 היגדים חדשים לפי ${newTopicGroups.length} הכובעים שהוגדרו. תוכל להחיל את כולם או להוסיף בודדים מתוך המאגר המוצע.`);
+          setAiSuccessMessage(`נוסחו 8 היגדים חדשים לפי ${newTopicGroups.length} הכובעים והנחיות העורך. תוכל להחיל את כולם או להוסיף בודדים מתוך המאגר המוצע.`);
         }
       } else {
         setErrorMessage('לא התקבלו היגדים מה-AI, אנא נסה שוב או נסח היגדים ידנית.');
@@ -407,6 +413,32 @@ export const AdminView: React.FC<AdminViewProps> = ({
     }
   };
 
+  const handleRefineStatement = async (index: number) => {
+    const textToRefine = selectedStatements[index];
+    if (!textToRefine) return;
+
+    setRefiningIndex(index);
+    setErrorMessage(null);
+    try {
+      const refined = await refineStatement({
+        statement: textToRefine,
+        topicTitle: newTopicTitle.trim(),
+        guidance: editorGuidance.trim()
+      });
+      if (refined && refined !== textToRefine) {
+        const updated = [...selectedStatements];
+        updated[index] = refined;
+        setSelectedStatements(updated);
+        setAiSuccessMessage(`✨ ההיגד חודד ושופר בהצלחה ע"י ה-AI!`);
+      }
+    } catch (err: any) {
+      console.error('Failed to refine statement:', err);
+      setErrorMessage(err.message || 'שגיאה בחידוד ההיגד');
+    } finally {
+      setRefiningIndex(null);
+    }
+  };
+
   const handleOpenNewTopicModal = () => {
     setShowNewTopicModal(true);
     setErrorMessage(null);
@@ -414,7 +446,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
     setSelectedStatements([]);
     setSuggestedStatements([]);
     setCustomStatementInput('');
+    setEditorGuidance('');
     setEditingStatementIndex(null);
+    setRefiningIndex(null);
   };
 
   const handleOpenEditModal = (t: Topic) => {
@@ -911,6 +945,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
       setSuggestedStatements([]);
       setAiSuccessMessage(null);
       setEditingStatementIndex(null);
+      setEditorGuidance('');
+      setRefiningIndex(null);
       setNewTopicTitle('');
       setNewTopicSubtitle('');
       setNewTopicType('weekly');
@@ -3541,17 +3577,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         : `חובה להגדיר לפחות 5 היגדים לפתיחת הזירה (נותרו עוד ${5 - statementsCount})`}
                     </div>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={handleGenerateAIStatements}
-                    disabled={loadingSuggestions}
-                    className="flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 active:scale-95 disabled:opacity-50 text-white text-xs font-bold shadow-sm shadow-purple-500/20 transition cursor-pointer self-start sm:self-auto"
-                    title={`נסח 8 היגדים לפי ${newTopicGroups.length} הכובעים שהוגדרו`}
-                  >
-                    <Sparkles className={`w-4 h-4 ${loadingSuggestions ? 'animate-spin' : ''}`} />
-                    <span>{loadingSuggestions ? 'מנסח 8 היגדים ב-AI...' : 'צור 8 היגדים ב-AI לפי הכובעים'}</span>
-                  </button>
                 </div>
 
                 {/* Progress bar towards 8 statements */}
@@ -3562,6 +3587,51 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     }`}
                     style={{ width: `${Math.min(100, (statementsCount / 8) * 100)}%` }}
                   />
+                </div>
+
+                {/* AI Statement Generator & Steering Box */}
+                <div className="p-3.5 rounded-2xl bg-gradient-to-br from-purple-50/90 to-indigo-50/50 dark:from-purple-950/40 dark:to-indigo-950/20 border border-purple-200/90 dark:border-purple-800/60 space-y-2.5 shadow-xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                    <label className="text-xs font-black text-purple-950 dark:text-purple-200 flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                      <span>יצירת 8 היגדים מותאמים ב-AI</span>
+                    </label>
+                    <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300">
+                      חלוקה מאוזנת לפי {newTopicGroups.length} כובעי העניין
+                    </span>
+                  </div>
+
+                  {/* Editor Guidance / Steering Input */}
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-bold text-purple-900/90 dark:text-purple-200">
+                      דגשים והנחיות עורך ל-AI (מומלץ מאוד לקבלת תוצאות מדויקות ולא גנריות):
+                    </label>
+                    <textarea
+                      value={editorGuidance}
+                      onChange={e => setEditorGuidance(e.target.value)}
+                      rows={2}
+                      placeholder="לדוגמה: לשים דגש על חניה חינם לתושבים בשעות הערב, פריקה וטעינה לסוחרים, אכיפה מוגברת בסופ״ש..."
+                      className="w-full p-2.5 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:border-purple-500 outline-none resize-none leading-relaxed"
+                    />
+                    <div className="text-[10px] text-purple-800/80 dark:text-purple-400/90">
+                      💡 ה-AI ישלב את הנחייתך עם הכובעים ויחבר היגדים חדים, מעשיים המייצגים את המחלוקת והפשרות בשטח.
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-purple-200/60 dark:border-purple-800/40">
+                    <div className="text-[11px] text-purple-900 dark:text-purple-300 font-medium">
+                      לחיצה תייצר בדיוק 8 היגדים (עמדות מגוונות + היגדי גישור):
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleGenerateAIStatements}
+                      disabled={loadingSuggestions}
+                      className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 active:scale-95 disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-purple-500/20 transition cursor-pointer self-stretch sm:self-auto shrink-0"
+                    >
+                      <Sparkles className={`w-3.5 h-3.5 ${loadingSuggestions ? 'animate-spin' : ''}`} />
+                      <span>{loadingSuggestions ? 'ה-AI מנסח 8 היגדים...' : 'צור 8 היגדים ב-AI לפי הדגשים'}</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* AI Success Feedback Message */}
@@ -3680,6 +3750,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               <span className="shrink-0 font-bold text-amber-500 mt-0.5">#{idx + 1}</span>
                               <span className="flex-1 leading-snug">{text}</span>
                               <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRefineStatement(idx)}
+                                  disabled={refiningIndex === idx}
+                                  className="text-purple-600 dark:text-purple-400 hover:text-purple-700 hover:bg-purple-50 dark:hover:bg-purple-950/50 p-1 rounded-lg transition"
+                                  title="חדד ולטש היגד זה ב-AI"
+                                >
+                                  <Sparkles className={`w-3.5 h-3.5 ${refiningIndex === idx ? 'animate-spin' : ''}`} />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => handleStartEditStatement(idx)}

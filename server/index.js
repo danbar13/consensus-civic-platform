@@ -7,7 +7,7 @@ dotenv.config();
 
 import { db, initDatabase } from './db.js';
 import { computeTopicAnalytics } from './analytics.js';
-import { moderateStatement, generateConsensusReport, suggestTopicStatements } from './ai.js';
+import { moderateStatement, generateConsensusReport, suggestTopicStatements, refineStatementAI } from './ai.js';
 import { checkSupabaseStatus, syncStatementToSupabase } from './supabase.js';
 import { 
   initSupabaseCloud, 
@@ -745,12 +745,24 @@ app.post('/api/ai/moderate', statementRateLimiter, async (req, res) => {
 // AI & Template Seed Statement Suggester (Rate limited)
 app.post('/api/ai/suggest-statements', statementRateLimiter, async (req, res) => {
   try {
-    const { title, subtitle, category, organization, groups } = req.body;
-    const statements = await suggestTopicStatements({ title, subtitle, category, organization, groups });
+    const { title, subtitle, category, organization, groups, guidance } = req.body;
+    const statements = await suggestTopicStatements({ title, subtitle, category, organization, groups, guidance });
     res.json({ statements });
   } catch (err) {
     console.error('Error suggesting statements:', err);
     res.status(500).json({ error: 'Failed to suggest statements' });
+  }
+});
+
+// AI Single Statement Refiner (Rate limited)
+app.post('/api/ai/refine-statement', statementRateLimiter, async (req, res) => {
+  try {
+    const { statement, topicTitle, guidance } = req.body;
+    const refined = await refineStatementAI({ statement, topicTitle, guidance });
+    res.json({ refined });
+  } catch (err) {
+    console.error('Error refining statement:', err);
+    res.status(500).json({ error: 'Failed to refine statement' });
   }
 });
 

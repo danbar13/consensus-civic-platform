@@ -4,8 +4,8 @@ dotenv.config();
 import { logAICall } from './logger.js';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-const PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL || 'gemini-1.5-flash';
-const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.0-flash';
+const PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite';
 
 let geminiAuthFailed = false;
 
@@ -24,16 +24,7 @@ async function callGeminiWithRetryAndFallback({
   primaryModel = PRIMARY_MODEL,
   fallbackModel = FALLBACK_MODEL
 }) {
-  if (!GEMINI_API_KEY || geminiAuthFailed) {
-    return null;
-  }
-
-  // Google AI Studio API keys start with 'AIza'. If an invalid token/key is set, avoid redundant network delays
-  if (!GEMINI_API_KEY.startsWith('AIza')) {
-    if (!geminiAuthFailed) {
-      console.warn(`[${action}] GEMINI_API_KEY format is not a Google AI Studio key (starts with 'AIza'). Engaging instant built-in semantic & moderation engine.`);
-      geminiAuthFailed = true;
-    }
+  if (!GEMINI_API_KEY || GEMINI_API_KEY.length < 8 || geminiAuthFailed) {
     return null;
   }
 
@@ -220,10 +211,10 @@ export async function generateConsensusReport({ topic, analytics, templateType =
 /**
  * AI & Template Statement Suggester for New Topics
  */
-export async function suggestTopicStatements({ title, subtitle = '', category = 'municipal', organization = '', groups = [] }) {
-  if (GEMINI_API_KEY && title && title.trim().length >= 2) {
+export async function suggestTopicStatements({ title, subtitle = '', category = 'municipal', organization = '', groups = [], guidance = '' }) {
+  if (GEMINI_API_KEY && GEMINI_API_KEY.length >= 8 && title && title.trim().length >= 2) {
     try {
-      const live = await callGeminiSuggestStatements({ title, subtitle, category, organization, groups });
+      const live = await callGeminiSuggestStatements({ title, subtitle, category, organization, groups, guidance });
       if (Array.isArray(live) && live.length >= 5) {
         return live.slice(0, 8);
       }
@@ -232,7 +223,39 @@ export async function suggestTopicStatements({ title, subtitle = '', category = 
     }
   }
 
-  return generateSmartFallbackStatements({ title, subtitle, category, organization, groups });
+  return generateSmartFallbackStatements({ title, subtitle, category, organization, groups, guidance });
+}
+
+export async function refineStatementAI({ statement, topicTitle = '', guidance = '' }) {
+  if (!statement || statement.trim().length === 0) return statement;
+
+  if (GEMINI_API_KEY && GEMINI_API_KEY.length >= 8) {
+    try {
+      const prompt = `
+אתה עורך תוכן ומומחה גישור במערכת דמוקרטיה חישובית אזרחית.
+סוגיית הדיון: "${topicTitle || 'סוגיה ציבורית'}"
+היגד נוכחי: "${statement}"
+${guidance ? `הנחיית עורך לחידוד: "${guidance}"` : ''}
+
+משימתך: לחדד וללטש את ההיגד כך שיהיה חד, קונקרטי, בהיר ונוקב (עד 140 תווים), כזה שמאלץ את המצביע לגבש עמדה עניינית ומעשית (להימנע ממילים ריקות או אמירות פושרות).
+החזר אך ורק את טקסט ההיגד המחודד בעברית (ללא מרכאות מסביב, ללא הסברים נוספים).
+`;
+      const res = await callGeminiWithRetryAndFallback({
+        action: 'RefineStatement',
+        prompt,
+        primaryModel: PRIMARY_MODEL,
+        fallbackModel: FALLBACK_MODEL
+      });
+      if (res?.text) {
+        const cleaned = res.text.trim().replace(/^["']|["']$/g, '');
+        if (cleaned.length >= 5) return cleaned;
+      }
+    } catch (e) {
+      console.warn('Failed to refine statement with AI:', e.message);
+    }
+  }
+
+  return statement;
 }
 
 // -------------------------------------------------------------
@@ -315,7 +338,7 @@ ${existingListText}
   return null;
 }
 
-async function callGeminiSuggestStatements({ title, subtitle = '', category = 'municipal', organization = '', groups = [] }) {
+async function callGeminiSuggestStatements({ title, subtitle = '', category = 'municipal', organization = '', groups = [], guidance = '' }) {
   const groupsListText = Array.isArray(groups) && groups.length > 0
     ? groups.map((g, idx) => `כובע ${idx + 1}: "${g.label || g.name || g.id}"`).join('\n')
     : 'כובע 1: "תושבי השכונות והאזור"\nכובע 2: "בעלי עסקים ומסחר"\nכובע 3: "מבקרים ותיירות"';
@@ -323,7 +346,7 @@ async function callGeminiSuggestStatements({ title, subtitle = '', category = 'm
   const groupCount = Array.isArray(groups) && groups.length > 0 ? groups.length : 3;
 
   const prompt = `
-אתה מומחה דמוקרטיה חישובית, גישור ועיצוב קונצנזוס ציבורי בפלטפורמה אזרחית (בסגנון Polis / Talk to the City / yomyom.net).
+אתה מומחה דמוקרטיה חישובית, גישור ועיצוב קונצנזוס ציבורי בפלטפורמה אזרחית ועיתונאית (בסגנון Polis / Talk to the City / yomyom.net).
 עורך המערכת מקים כעת זירת דיון ציבורית חדשה:
 - נושא הזירה: "${title}"
 ${subtitle ? `- כותרת משנה / רקע: "${subtitle}"` : ''}
@@ -332,15 +355,20 @@ ${subtitle ? `- כותרת משנה / רקע: "${subtitle}"` : ''}
 
 הוגדרו ${groupCount} קבוצות זיקה ("כובעים" / נקודות מבט שונות):
 ${groupsListText}
+${guidance ? `
+הנחיית עורך מיוחדת ודגשים אופרטיביים מפורשים:
+"${guidance}"
+הנחיה קריטית: עליך לתת משקל עליון להנחיות העורך לעיל! ההיגדים חייבים להתייחס ישירות לפתרונות, לדגשים, לנקודות המחלוקת ולחלופות שהעורך ציין בהנחיה זו. הימנע לחלוטין מאמירות כלליות או קלישאות!` : ''}
 
-משימתך: לחבר בדיוק 8 היגדי פתיחה מאוזנים, קונקרטיים ואיכותיים בעברית (עד 140 תווים להיגד) שיוצגו להצבעת הציבור (בעד / נגד / נמנע).
-הרכב 8 ההיגדים חייב לשקף מגוון זוויות ראייה לפי הכובעים שהוגדרו:
-1. עמדות מובחנות המייצגות את האינטרסים, הדאגות והעמדות של כל אחד מהכובעים שהוגדרו לעיל (לפחות היגד אחד עד שניים מנקודת המבט האותנטית של כל כובע).
+משימתך: לחבר בדיוק 8 היגדי פתיחה חדים, מעשיים, קונקרטיים ואיכותיים בעברית טבעית (עד 140 תווים להיגד) שיוצגו להצבעת הציבור (בעד / נגד / נמנע).
+הרכב 8 ההיגדים חייב לשקף:
+1. עמדות מובחנות המייצגות את האינטרסים, הדאגות והעמדות המעשיות של כל אחד מהכובעים שהוגדרו לעיל (לפחות היגד אחד עד שניים מנקודת המבט האותנטית של כל כובע).
 2. 2-3 היגדי גישור ופתרון מעשיים בעלי פוטנציאל להפוך ל"הצהרות גשר" (Bridging Statements) – מאוזנים, בוני אמון, המשלבים אינטרסים של הצדדים השונים.
 3. 1-2 היגדים המייצגים את דילמת הליבה או סלע המחלוקת המרכזי סביב "${title}".
 
 כללים קריטיים:
 - נסח בדיוק 8 היגדים עצמאיים ותמציתיים.
+- אסור לנסח אמירות גנריות/ריקות כגון "הקמת צוות עבודה", "יש להגביר פיקוח", או "מתן עדיפות מובהקת". נסח היגדים ספציפיים וקונקרטיים לנושא!
 - כל היגד חייב להיות משפט עמדה ברור ומעשי בעברית טבעית (ללא שמות של אנשים פרטיים, ללא קללות, ללא שאלות פתוחות, ללא ססמאות ריקות).
 - היגדים ממוקדים שניתן להסכים או לא להסכים איתם באופן ישיר.
 
@@ -459,8 +487,9 @@ ${isPress ? `
 // Curated & Dynamic bank for initial topic creation (Fallback)
 // -------------------------------------------------------------
 
-function generateSmartFallbackStatements({ title = '', subtitle = '', category = 'municipal', organization = '', groups = [] }) {
+function generateSmartFallbackStatements({ title = '', subtitle = '', category = 'municipal', organization = '', groups = [], guidance = '' }) {
   const cleanTitle = (title || '').trim() || 'סוגיית הדיון המרכזית';
+  const cleanGuidance = (guidance || '').trim();
   const effectiveGroups = Array.isArray(groups) && groups.length > 0 
     ? groups 
     : [
@@ -471,29 +500,32 @@ function generateSmartFallbackStatements({ title = '', subtitle = '', category =
 
   const statements = [];
 
+  if (cleanGuidance) {
+    statements.push(`יישום מיידי של הנחיית ההסדרה: ${cleanGuidance.slice(0, 80)}.`);
+    statements.push(`הבטחת מנגנון בקרה ותקצוב ייעודי למימוש: ${cleanGuidance.slice(0, 75)}.`);
+  }
+
   // Generate 1-2 distinct viewpoint statements for each defined hat/group
   effectiveGroups.forEach((g, idx) => {
     const groupLabel = g.label || `כובע ${idx + 1}`;
     if (idx === 0) {
-      statements.push(`מתן עדיפות מובהקת ל${groupLabel} והגנה על איכות חייהם בכל החלטה הנוגעת ל${cleanTitle}.`);
-      statements.push(`הגברת האכיפה והפיקוח הישיר למניעת פגיעה ב${groupLabel} במסגרת ${cleanTitle}.`);
+      statements.push(`הגנה בלתי מתפשרת על זכויות ${groupLabel} בכל החלטה אופרטיבית הנוגעת ל${cleanTitle}.`);
+      statements.push(`הצבת אכיפה ברורה ושקופה למניעת מטרדים הפוגעים ישירות ב${groupLabel} בסוגיית ${cleanTitle}.`);
     } else if (idx === 1) {
-      statements.push(`הבטחת תנאי פעילות הוגנים ועידוד הצמיחה של ${groupLabel} כחלק מההסדרה של ${cleanTitle}.`);
-      statements.push(`הקצאת משאבים ייעודיים ותשתיות מותאמות לצורכי ${groupLabel} סביב ${cleanTitle}.`);
+      statements.push(`יצירת תנאי פעילות ותשתיות המאפשרים ל${groupLabel} לפעול ביעילות וברווחה סביב ${cleanTitle}.`);
+      statements.push(`הקצאת שעות ומרחבים מוסדרים לצורכי הפעילות של ${groupLabel} בנושא ${cleanTitle}.`);
     } else if (idx === 2) {
-      statements.push(`התחשבות בצרכי ${groupLabel} ושמירה על נגישות נוחה ושירות איכותי בנושא ${cleanTitle}.`);
+      statements.push(`שמירה על נגישות נוחה ושירות פתוח והוגן עבור ${groupLabel} במסגרת ${cleanTitle}.`);
     } else {
-      statements.push(`שיתוף פעולה הדוק עם ${groupLabel} בגיבוש המדיניות ולוחות הזמנים של ${cleanTitle}.`);
+      statements.push(`שיתוף נציגי ${groupLabel} בצוות קבלת ההחלטות וקביעת לוחות הזמנים ב${cleanTitle}.`);
     }
   });
 
   // Add Cross-Sector Bridging Statements to reach 8 statements total
   const allLabels = effectiveGroups.map(g => g.label).filter(Boolean).join(', ');
   
-  statements.push(`הקמת צוות עבודה משותף לנציגי ${allLabels || 'כלל בעלי העניין'} לגיבוש אמנה מוסכמת בנושא ${cleanTitle}.`);
-  statements.push(`הפעלת פיילוט מדורג ומבוקר למשך 6 חודשים לבחינת ההשפעות בשטח לפני קביעת מדיניות קבועה ב${cleanTitle}.`);
-  statements.push(`פרסום שקוף של מדדי ההצלחה ועדכון רציף של הציבור בנתוני הביצוע והאכיפה סביב ${cleanTitle}.`);
-  statements.push(`אימוץ פתרונות טכנולוגיים מתקדמים לייעול הניהול והפחתת חיכוכים בין הצדדים בסוגיית ${cleanTitle}.`);
+  statements.push(`הפעלת פיילוט מדוד ומבוקר ל-6 חודשים לבחינת תוצאות ההסדרה ב${cleanTitle} בשיתוף ${allLabels || 'הציבור'}.`);
+  statements.push(`פרסום מדדי הצלחה חודשיים שקופים ובחינה תקופתית של שביעות רצון כלל הצדדים ב${cleanTitle}.`);
 
   // Ensure exactly 8 statements returned, trimmed and unique
   const uniqueStatements = Array.from(new Set(statements.map(s => s.trim()))).filter(Boolean);

@@ -303,6 +303,7 @@ export async function fetchSuggestedStatements(data: {
   category?: string;
   organization?: string;
   groups?: Array<{ id: string; label: string; color?: string }>;
+  guidance?: string;
 }): Promise<string[]> {
   const res = await fetch(`${API_BASE}/ai/suggest-statements`, {
     method: 'POST',
@@ -318,4 +319,25 @@ export async function fetchSuggestedStatements(data: {
   }
   const json = await res.json();
   return json.statements || [];
+}
+
+export async function refineStatement(data: {
+  statement: string;
+  topicTitle?: string;
+  guidance?: string;
+}): Promise<string> {
+  const res = await fetch(`${API_BASE}/ai/refine-statement`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders()
+    },
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to refine statement');
+  }
+  const json = await res.json();
+  return json.refined || data.statement;
 }
