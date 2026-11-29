@@ -148,7 +148,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
     });
   };
 
-  const handleRequestNavigateToVote = () => {
+  const [exitWarningTargetTopicId, setExitWarningTargetTopicId] = useState<string | null>(null);
+
+  const handleRequestNavigateToVote = (topicId?: string) => {
+    setExitWarningTargetTopicId(topicId || currentTopic.id);
     setShowExitWarningModal(true);
   };
 
@@ -1577,8 +1580,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           <button
                             type="button"
                             onClick={() => {
-                              onSelectTopic(t.id);
-                              if (onNavigateToVote) onNavigateToVote();
+                              handleRequestNavigateToVote(t.id);
                             }}
                             className="py-2.5 px-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 active:scale-95 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
                           >
@@ -1789,8 +1791,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 {/* Direct view in Citizen Questionnaire */}
                                 <button
                                   onClick={() => {
-                                    onSelectTopic(t.id);
-                                    if (onNavigateToVote) onNavigateToVote();
+                                    handleRequestNavigateToVote(t.id);
                                   }}
                                   className="px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
                                   title="מעבר מיידי לשאלון תושב (הצבעה וצפייה בכובעים ובהיגדים)"
@@ -1893,9 +1894,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 {onNavigateToVote && (
                   <button
                     onClick={() => {
-                      onSelectTopic(managingTopic.id);
+                      const targetId = managingTopic.id;
                       setManagingTopic(null);
-                      onNavigateToVote();
+                      handleRequestNavigateToVote(targetId);
                     }}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-xs transition cursor-pointer"
                     title="מעבר מיידי לשאלון תושב של זירה זו (הצבעה וצפייה בכובעים ובהיגדים)"
@@ -2215,9 +2216,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 {onNavigateToVote && (
                   <button
                     onClick={() => {
-                      onSelectTopic(managingTopic.id);
+                      const targetId = managingTopic.id;
                       setManagingTopic(null);
-                      onNavigateToVote();
+                      handleRequestNavigateToVote(targetId);
                     }}
                     className="w-full sm:w-auto justify-center px-3.5 py-2 sm:py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                     title="מעבר מיידי לשאלון תושב של זירה זו (הצבעה וצפייה בכובעים ובהיגדים)"
@@ -2555,8 +2556,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 {onNavigateToVote && (
                   <button
                     onClick={() => {
-                      onSelectTopic(currentTopic.id);
-                      onNavigateToVote();
+                      handleRequestNavigateToVote(currentTopic.id);
                     }}
                     className="self-start sm:self-auto px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer"
                     title="מעבר מיידי לשאלון תושב של זירה זו (הצבעה וצפייה בכובעים ובהיגדים)"
@@ -3025,7 +3025,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               {onNavigateToVote && (
                 <button
                   type="button"
-                  onClick={handleRequestNavigateToVote}
+                  onClick={() => handleRequestNavigateToVote()}
                   className="text-xs text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-bold cursor-pointer self-start sm:self-auto"
                   title="אזהרה: לחיצה תוציא אותך ממסך הניהול ותעביר אותך לשאלון האזרחי"
                 >
@@ -3182,7 +3182,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <ConsensusDashboard
                 analytics={analytics}
                 onRefresh={onStatementsChanged}
-                onNavigateToVote={() => onNavigateToVote && onNavigateToVote()}
+                onNavigateToVote={() => handleRequestNavigateToVote()}
               />
             ) : (
               <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
@@ -4229,7 +4229,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  window.open(`${window.location.origin}/?topic=${encodeURIComponent(currentTopic.id)}`, '_blank');
+                  const tid = exitWarningTargetTopicId || currentTopic.id;
+                  window.open(`${window.location.origin}/?topic=${encodeURIComponent(tid)}`, '_blank');
                   setShowExitWarningModal(false);
                 }}
                 className="w-full py-3 px-4 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer border border-blue-200 dark:border-blue-800"
@@ -4241,6 +4242,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 type="button"
                 onClick={() => {
                   setShowExitWarningModal(false);
+                  if (exitWarningTargetTopicId && exitWarningTargetTopicId !== currentTopic.id) {
+                    onSelectTopic(exitWarningTargetTopicId);
+                  }
                   if (onNavigateToVote) onNavigateToVote();
                 }}
                 className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"

@@ -20,7 +20,8 @@ import {
   Clock,
   Eye,
   LogOut,
-  ShieldCheck
+  ShieldCheck,
+  AlertTriangle
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -53,6 +54,7 @@ export const Header: React.FC<HeaderProps> = ({
   showReturnToPitch = false
 }) => {
   const [topicDropdownOpen, setTopicDropdownOpen] = useState(false);
+  const [showExitWarningModal, setShowExitWarningModal] = useState(false);
 
   // Check if topic is Eilat flagship
   const isEilatTopic = currentTopic?.id === 'eilat-parking' || currentTopic?.organization.includes('אילת');
@@ -460,11 +462,12 @@ export const Header: React.FC<HeaderProps> = ({
               {/* Switch to citizen preview */}
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <button
+                  type="button"
                   onClick={() => {
-                    onSelectTab('vote');
+                    setShowExitWarningModal(true);
                   }}
                   className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 active:scale-95 text-white shadow-md shadow-blue-950/40 transition cursor-pointer"
-                  title="מעבר מיידי לצפייה בשאלון כפי שהוא מוצג לתושב"
+                  title="מעבר לצפייה בשאלון כפי שהוא מוצג לתושב"
                 >
                   <Eye className="w-4 h-4 shrink-0" />
                   <span>שאלון תושב 👁️</span>
@@ -474,6 +477,68 @@ export const Header: React.FC<HeaderProps> = ({
           </>
         )}
       </div>
+
+      {/* WARNING MODAL: EXITING ADMIN SCREEN TO CITIZEN QUESTIONNAIRE */}
+      {showExitWarningModal && (
+        <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 text-right transition-colors text-slate-900 dark:text-slate-100">
+            <div className="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 flex items-center justify-center text-amber-600 dark:text-amber-400 mx-auto shadow-inner">
+              <AlertTriangle className="w-7 h-7" />
+            </div>
+
+            <div className="text-center">
+              <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                אזהרת יציאה ממסך הניהול
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+                לחיצה על כניסה לשאלון <strong className="text-amber-600 dark:text-amber-400">תוציא אותך לחלוטין ממסך האדמין</strong> ותעביר אותך לתצוגת האזרח וההצבעה החיה.
+              </p>
+              <div className="p-3 mt-3 bg-slate-50 dark:bg-slate-950/80 rounded-2xl border border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 text-right space-y-1.5">
+                <div className="flex items-start gap-1.5">
+                  <span className="text-amber-500 font-bold">•</span>
+                  <span>במסך האזרח <strong>לא יוצגו</strong> כלי ניהול, סינון תוכן או עריכת היגדים.</span>
+                </div>
+                <div className="flex items-start gap-1.5">
+                  <span className="text-amber-500 font-bold">•</span>
+                  <span>תוכל לחזור למסך הניהול בכל שלב דרך הקישור <strong>"כניסת עורכים ומנהלים 🔐"</strong> בתחתית העמוד (Footer).</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  window.open(`${window.location.origin}/?topic=${encodeURIComponent(currentTopic?.id || '')}`, '_blank');
+                  setShowExitWarningModal(false);
+                }}
+                className="w-full py-3 px-4 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer border border-blue-200 dark:border-blue-800"
+              >
+                <span>מומלץ: פתח שאלון תושב בלשונית נפרדת (הישאר כאדמין) ↗</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExitWarningModal(false);
+                  onSelectTab('vote');
+                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 text-xs font-black shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>הבנתי, העבר אותי לשאלון האזרחי באותו חלון 👤</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowExitWarningModal(false)}
+                className="w-full py-2 px-4 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium transition cursor-pointer"
+              >
+                <span>ביטול (הישאר במסך הניהול)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 };
