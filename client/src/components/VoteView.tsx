@@ -1243,7 +1243,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
       </div>
 
       {/* COMPACT SECONDARY ACTIONS ROW (Opens Clean Drawers instead of cluttering the screen) */}
-      <div className="flex items-center justify-center gap-2 flex-wrap pt-1">
+      <div className="flex items-center justify-center gap-2 flex-wrap pt-1 pb-10 sm:pb-2">
         <button
           type="button"
           onClick={() => setActiveDrawer('votes')}

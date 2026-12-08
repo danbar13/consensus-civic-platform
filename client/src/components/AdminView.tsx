@@ -695,7 +695,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
             }`}
           >
             <BarChart3 className="w-4 h-4 shrink-0 hidden sm:inline" />
-            <span className="truncate">תוצאות וכתבה</span>
+            <span className="sm:hidden">תוצאות</span>
+            <span className="hidden sm:inline">תוצאות וכתבה</span>
           </button>
 
           <button
@@ -708,7 +709,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
             }`}
           >
             <Wrench className="w-4 h-4 shrink-0 hidden sm:inline" />
-            <span>כלים ו-AI</span>
+            <span className="sm:hidden">כלים</span>
+            <span className="hidden sm:inline">כלים ו-AI</span>
           </button>
         </div>
 
@@ -840,13 +842,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </div>
           )}
 
-          {/* Unified Hat Filter Chips (replaces the giant redundant Hats card) */}
+          {/* Unified Hat Filter Chips (wraps cleanly on mobile without clipping) */}
           {topicGroups.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none text-xs">
+            <div className="flex items-center flex-wrap gap-1.5 text-xs">
               <button
                 type="button"
                 onClick={() => setHatFilter('all')}
-                className={`px-3 py-1.5 rounded-full font-bold transition cursor-pointer shrink-0 border ${
+                className={`px-3 py-1.5 rounded-full font-bold transition cursor-pointer border ${
                   hatFilter === 'all'
                     ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950 border-slate-900 dark:border-white'
                     : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800'
@@ -862,7 +864,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     key={grp.id}
                     type="button"
                     onClick={() => setHatFilter(grp.id)}
-                    className={`px-3 py-1.5 rounded-full font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0 border ${
+                    className={`px-3 py-1.5 rounded-full font-bold transition flex items-center gap-1.5 cursor-pointer max-w-full border ${
                       isActive ? 'ring-2 ring-blue-500' : 'opacity-80 hover:opacity-100'
                     }`}
                     style={{
@@ -872,7 +874,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     }}
                   >
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: grp.color }} />
-                    <span>{grp.label} ({count})</span>
+                    <span className="truncate">{grp.label} ({count})</span>
                   </button>
                 );
               })}
@@ -1032,7 +1034,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
         <div className="space-y-4">
           {/* Top Bar: Mobile New Button + Search + Filter Chips */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-bold">
+            <div className="flex items-center flex-wrap gap-1.5 text-xs font-bold">
               {[
                 { key: 'all', label: `הכל (${topics.length})` },
                 { key: 'active', label: `באוויר (${topics.filter(t => getTopicLifecycle(t).status === 'active').length})` },

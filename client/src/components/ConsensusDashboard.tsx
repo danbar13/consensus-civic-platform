@@ -122,12 +122,12 @@ export const ConsensusDashboard: React.FC<ConsensusDashboardProps> = ({
         </div>
       </div>
 
-      {/* 2. INTERNAL VIEW SWITCHER (Replaces endless mobile scrolling) */}
-      <div className="flex items-center bg-slate-200/70 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800">
+      {/* 2. INTERNAL VIEW SWITCHER (Uniform single-line tabs on mobile & desktop) */}
+      <div className="grid grid-cols-3 bg-slate-200/70 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800 gap-1">
         <button
           type="button"
           onClick={() => setViewTab('summary')}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
             viewTab === 'summary'
               ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -140,27 +140,29 @@ export const ConsensusDashboard: React.FC<ConsensusDashboardProps> = ({
         <button
           type="button"
           onClick={() => setViewTab('compare')}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
             viewTab === 'compare'
               ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <BarChart2 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-          <span>השוואת כובעים</span>
+          <span className="sm:hidden">השוואה</span>
+          <span className="hidden sm:inline">השוואת כובעים</span>
         </button>
 
         <button
           type="button"
           onClick={() => setViewTab('all')}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
             viewTab === 'all'
               ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <ListFilter className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-          <span>כל ההיגדים ({statements.length})</span>
+          <span className="sm:hidden">היגדים ({statements.length})</span>
+          <span className="hidden sm:inline">כל ההיגדים ({statements.length})</span>
         </button>
       </div>
 
