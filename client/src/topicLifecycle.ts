@@ -171,6 +171,10 @@ export function getDefaultTopic(topics: Topic[]): Topic | null {
   const activeAny = sorted.find(t => getTopicLifecycle(t).status === 'active');
   if (activeAny) return activeAny;
 
-  // 3. First sorted topic (scheduled or draft)
+  // 3. Fallback when nothing is live: prefer a weekly topic with multiple hats (skip 1-group QA drafts)
+  const fallbackWeekly = sorted.find(t => (t.topic_type === 'weekly' || !t.topic_type) && (t.groups?.length || 0) > 1);
+  if (fallbackWeekly) return fallbackWeekly;
+
+  // 4. First sorted topic
   return sorted[0];
 }
