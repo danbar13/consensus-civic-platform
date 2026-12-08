@@ -29,7 +29,7 @@ import {
   cloudCountUserSubmissions
 } from './supabaseDb.js';
 import { statementRateLimiter, voteRateLimiter, adminLoginRateLimiter, generalApiRateLimiter } from './rateLimiter.js';
-import { generateAdminToken, verifyAdminToken } from './auth.js';
+import { generateAdminToken, verifyAdminToken, verifyAdminPassword, updateAdminPassword } from './auth.js';
 import { getAIStats, requestLogger, logSecurityEvent } from './logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -97,20 +97,50 @@ app.post('/api/admin/verify', adminLoginRateLimiter, (req, res) => {
   try {
     const { password } = req.body || {};
     if (!password) {
-      return res.status(400).json({ success: false, error: 'יש להזין סיסמת מנהל' });
+      return res.status(400).json({ success: false, error: 'יש להזין סיסמת עורך' });
     }
 
-    if (password === ADMIN_PASSWORD) {
+    if (verifyAdminPassword(password)) {
       const token = generateAdminToken();
       logSecurityEvent('ADMIN_LOGIN_SUCCESS', { ip, route: '/api/admin/verify', details: 'Admin authenticated successfully' });
       return res.json({ success: true, token });
     }
 
     logSecurityEvent('ADMIN_LOGIN_FAILED', { ip, route: '/api/admin/verify', details: 'Incorrect password attempt' });
-    return res.status(401).json({ success: false, error: 'סיסמת מנהל שגויה. אנא נסה שוב.' });
+    return res.status(401).json({ success: false, error: 'סיסמת עורך שגויה. אנא נסה שוב.' });
   } catch (err) {
     logSecurityEvent('ADMIN_LOGIN_ERROR', { ip, route: '/api/admin/verify', details: err.message });
     res.status(500).json({ error: 'Admin authentication failed' });
+  }
+});
+
+// Change Admin Password (authenticated editors only)
+app.post('/api/admin/change-password', requireAdminAuth, adminLoginRateLimiter, (req, res) => {
+  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || 'ip-default';
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ success: false, error: 'יש למלא סיסמה נוכחית וסיסמה חדשה.' });
+    }
+    if (String(newPassword).trim().length < 6) {
+      return res.status(400).json({ success: false, error: 'הסיסמה החדשה חייבת להכיל לפחות 6 תווים.' });
+    }
+    if (!verifyAdminPassword(currentPassword)) {
+      logSecurityEvent('ADMIN_PASSWORD_CHANGE_FAILED', { ip, route: '/api/admin/change-password', details: 'Wrong current password' });
+      return res.status(401).json({ success: false, error: 'הסיסמה הנוכחית שגויה.' });
+    }
+
+    updateAdminPassword(String(newPassword).trim());
+    const newToken = generateAdminToken();
+    logSecurityEvent('ADMIN_PASSWORD_CHANGED', { ip, route: '/api/admin/change-password', details: 'Admin password updated successfully' });
+    return res.json({
+      success: true,
+      token: newToken,
+      message: 'סיסמת העורך עודכנה בהצלחה!'
+    });
+  } catch (err) {
+    console.error('Error changing admin password:', err);
+    res.status(500).json({ success: false, error: 'שגיאה בעדכון הסיסמה.' });
   }
 });
 

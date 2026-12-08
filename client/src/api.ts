@@ -58,6 +58,24 @@ export async function verifyAdminPassword(password: string): Promise<{ success: 
   return { success: false, error: data.error || 'סיסמה שגויה' };
 }
 
+export async function changeAdminPassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<{ success: boolean; token?: string; message?: string; error?: string }> {
+  const res = await fetch(`${API_BASE}/admin/change-password`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ currentPassword, newPassword })
+  });
+  checkAuthResponse(res);
+  const data = await res.json().catch(() => ({}));
+  if (res.ok && data.success) {
+    if (data.token) setAdminToken(data.token);
+    return { success: true, token: data.token, message: data.message };
+  }
+  return { success: false, error: data.error || 'שגיאה בשינוי הסיסמה' };
+}
+
 export async function fetchAIStats(): Promise<AIStats> {
   const res = await fetch(`${API_BASE}/admin/ai-stats`, {
     headers: getAuthHeaders()

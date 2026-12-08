@@ -14,6 +14,7 @@ import {
   updateTopic,
   deleteTopic,
   verifyAdminPassword,
+  changeAdminPassword,
   fetchAIStats,
   getAdminToken
 } from '../api';
@@ -50,7 +51,9 @@ import {
   MoreHorizontal,
   ExternalLink,
   ChevronDown,
-  Wrench
+  Wrench,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 
 interface AdminViewProps {
@@ -87,7 +90,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   // 4 Unified Top-Level Editorial Tabs
   const [adminTab, setAdminTab] = useState<'moderation' | 'topics' | 'insights' | 'tools'>('moderation');
   const [insightsSubTab, setInsightsSubTab] = useState<'results' | 'report'>('results');
-  const [toolsSubTab, setToolsSubTab] = useState<'embed' | 'observability'>('embed');
+  const [toolsSubTab, setToolsSubTab] = useState<'embed' | 'observability' | 'security'>('embed');
 
   // Statements & Moderation State
   const [allStatements, setAllStatements] = useState<Statement[]>(() => getCachedStatements(currentTopic.id) || []);
@@ -140,8 +143,19 @@ export const AdminView: React.FC<AdminViewProps> = ({
   // Authentication Gate
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => Boolean(getAdminToken()));
   const [adminPasswordInput, setAdminPasswordInput] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
+
+  // Change Password Form State
+  const [currentPassInput, setCurrentPassInput] = useState('');
+  const [newPassInput, setNewPassInput] = useState('');
+  const [confirmPassInput, setConfirmPassInput] = useState('');
+  const [showCurrentPass, setShowCurrentPass] = useState(false);
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordChangeError, setPasswordChangeError] = useState<string | null>(null);
 
   useEffect(() => {
     if (analytics) setResultsLastFetched(new Date());
@@ -230,6 +244,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       if (res.success) {
         setIsAdminAuthenticated(true);
         setAdminPasswordInput('');
+        setShowLoginPassword(false);
       } else {
         setAuthError(res.error || 'סיסמה שגויה. נסה שוב.');
       }
@@ -237,6 +252,42 @@ export const AdminView: React.FC<AdminViewProps> = ({
       setAuthError(err.message || 'שגיאה באימות הסיסמה.');
     } finally {
       setIsAuthenticating(false);
+    }
+  };
+
+  const handleChangePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordChangeError(null);
+    if (!currentPassInput || !newPassInput || !confirmPassInput) {
+      setPasswordChangeError('נא למלא את כל שדות הסיסמה.');
+      return;
+    }
+    if (newPassInput.trim().length < 6) {
+      setPasswordChangeError('הסיסמה החדשה חייבת להכיל לפחות 6 תווים.');
+      return;
+    }
+    if (newPassInput !== confirmPassInput) {
+      setPasswordChangeError('אימות הסיסמה החדשה אינו תואם.');
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      const res = await changeAdminPassword(currentPassInput, newPassInput.trim());
+      if (res.success) {
+        setCurrentPassInput('');
+        setNewPassInput('');
+        setConfirmPassInput('');
+        setShowCurrentPass(false);
+        setShowNewPass(false);
+        setShowConfirmPass(false);
+        showToast(res.message || 'סיסמת העורך עודכנה בהצלחה!');
+      } else {
+        setPasswordChangeError(res.error || 'שגיאה בעדכון הסיסמה.');
+      }
+    } catch (err: any) {
+      setPasswordChangeError(err.message || 'שגיאה בעדכון הסיסמה.');
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -518,14 +569,22 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </label>
               <div className="relative">
                 <input
-                  type="password"
+                  type={showLoginPassword ? 'text' : 'password'}
                   value={adminPasswordInput}
                   onChange={e => setAdminPasswordInput(e.target.value)}
                   placeholder="הזן סיסמה..."
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-hidden focus:ring-2 focus:ring-amber-400"
+                  className="w-full pr-4 pl-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-hidden focus:ring-2 focus:ring-amber-400"
                   autoFocus
                 />
-                <KeyRound className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPassword(prev => !prev)}
+                  className="absolute left-2.5 top-2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                  aria-label={showLoginPassword ? 'הסתר סיסמה' : 'הצג סיסמה'}
+                  title={showLoginPassword ? 'הסתר סיסמה' : 'הצג סיסמה'}
+                >
+                  {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
             {authError && (
@@ -1366,30 +1425,132 @@ export const AdminView: React.FC<AdminViewProps> = ({
       {/* ================================================================= */}
       {adminTab === 'tools' && (
         <div className="space-y-4">
-          <div className="flex items-center bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 w-full sm:w-fit">
+          <div className="flex items-center bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 w-full sm:w-fit overflow-x-auto scrollbar-none">
             <button
               type="button"
               onClick={() => setToolsSubTab('embed')}
-              className={`flex-1 sm:flex-none px-4 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 toolsSubTab === 'embed' ? 'bg-slate-900 dark:bg-slate-700 text-white' : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               <Code2 className="w-3.5 h-3.5" />
-              <span>קוד הטמעה באתר</span>
+              <span>קוד הטמעה</span>
             </button>
             <button
               type="button"
               onClick={() => setToolsSubTab('observability')}
-              className={`flex-1 sm:flex-none px-4 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 toolsSubTab === 'observability' ? 'bg-slate-900 dark:bg-slate-700 text-white' : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               <Activity className="w-3.5 h-3.5" />
-              <span>שימוש ועלויות AI</span>
+              <span>עלויות AI</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setToolsSubTab('security')}
+              className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                toolsSubTab === 'security' ? 'bg-slate-900 dark:bg-slate-700 text-white' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>שינוי סיסמה</span>
             </button>
           </div>
 
-          {toolsSubTab === 'embed' ? (
+          {toolsSubTab === 'security' ? (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 max-w-md space-y-4">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
+                  <KeyRound className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">שינוי סיסמת עורך</h3>
+                  <p className="text-xs text-slate-500">הסיסמה נשמרת מוצפנת ונכנסת לתוקף מיידית.</p>
+                </div>
+              </div>
+
+              <form onSubmit={handleChangePasswordSubmit} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">סיסמה נוכחית</label>
+                  <div className="relative">
+                    <input
+                      type={showCurrentPass ? 'text' : 'password'}
+                      value={currentPassInput}
+                      onChange={e => setCurrentPassInput(e.target.value)}
+                      placeholder="הזן סיסמה נוכחית..."
+                      className="w-full pr-3.5 pl-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-amber-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPass(prev => !prev)}
+                      className="absolute left-2.5 top-2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                      aria-label={showCurrentPass ? 'הסתר סיסמה' : 'הצג סיסמה'}
+                    >
+                      {showCurrentPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">סיסמה חדשה (לפחות 6 תווים)</label>
+                  <div className="relative">
+                    <input
+                      type={showNewPass ? 'text' : 'password'}
+                      value={newPassInput}
+                      onChange={e => setNewPassInput(e.target.value)}
+                      placeholder="הזן סיסמה חדשה..."
+                      className="w-full pr-3.5 pl-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-amber-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPass(prev => !prev)}
+                      className="absolute left-2.5 top-2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                      aria-label={showNewPass ? 'הסתר סיסמה' : 'הצג סיסמה'}
+                    >
+                      {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">אימות סיסמה חדשה</label>
+                  <div className="relative">
+                    <input
+                      type={showConfirmPass ? 'text' : 'password'}
+                      value={confirmPassInput}
+                      onChange={e => setConfirmPassInput(e.target.value)}
+                      placeholder="הקלד שוב את הסיסמה החדשה..."
+                      className="w-full pr-3.5 pl-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-amber-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPass(prev => !prev)}
+                      className="absolute left-2.5 top-2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                      aria-label={showConfirmPass ? 'הסתר סיסמה' : 'הצג סיסמה'}
+                    >
+                      {showConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {passwordChangeError && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{passwordChangeError}</span>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={changingPassword}
+                  className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-black text-xs shadow-xs transition cursor-pointer"
+                >
+                  {changingPassword ? 'מעדכן סיסמה...' : 'עדכן סיסמת עורך'}
+                </button>
+              </form>
+            </div>
+          ) : toolsSubTab === 'embed' ? (
             <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>

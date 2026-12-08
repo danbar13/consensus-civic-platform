@@ -65,6 +65,12 @@ export const ConsensusDashboard: React.FC<ConsensusDashboardProps> = ({
   return (
     <div className="w-full max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6 text-right">
       
+      {/* 0. COMPACT TOPIC TITLE HEADER */}
+      <div className="bg-slate-900 dark:bg-slate-900 text-white rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 border border-slate-800 flex flex-col gap-0.5">
+        <span className="text-[11px] font-bold text-amber-400">תוצאות המשאל</span>
+        <h1 className="text-base sm:text-xl font-black leading-snug">{topic.title}</h1>
+      </div>
+
       {/* 1. COMPACT KPI ROW */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
