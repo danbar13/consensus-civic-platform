@@ -85,13 +85,13 @@ export const AccessibilityToolbar: React.FC<AccessibilityToolbarProps> = ({ onOp
       {/* Floating Trigger Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-4 left-4 sm:bottom-5 sm:left-5 z-40 p-2.5 sm:p-3.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-xl border-2 border-white dark:border-slate-800 focus:outline-hidden focus:ring-4 focus:ring-amber-300 dark:focus:ring-amber-600 transition-transform hover:scale-105 active:scale-95"
+        className="fixed bottom-3 left-3 sm:bottom-5 sm:left-5 z-40 p-2 sm:p-3 rounded-full bg-slate-900/85 hover:bg-amber-500 text-amber-400 hover:text-slate-950 shadow-lg border border-slate-700/80 dark:border-slate-700 backdrop-blur-xs focus:outline-hidden focus:ring-4 focus:ring-amber-300 dark:focus:ring-amber-600 transition-all hover:scale-105 active:scale-95 cursor-pointer"
         aria-label="תפריט נגישות"
         title="תפריט נגישות והתאמות קריאה"
       >
-        <Accessibility className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.5]" />
+        <Accessibility className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2]" />
         {hasActiveModifiers && (
-          <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-600 border-2 border-white" />
+          <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
         )}
       </button>
 

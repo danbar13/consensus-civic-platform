@@ -345,15 +345,13 @@ export function App() {
 
       {/* Global Citizen Archive Bar - Immediate Return to Active Live Arena */}
       {isViewingNonActiveTopic && (
-        <div className="bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-amber-500/5 border-b border-amber-500/40 px-4 py-2.5 sm:py-3 sticky top-0 sm:top-[74px] z-30 backdrop-blur-md transition-all shadow-xs">
-          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs sm:text-sm">
-            <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100 min-w-0">
-              <span className="px-2 py-0.5 rounded-md bg-amber-500/25 text-amber-900 dark:text-amber-300 font-black text-xs shrink-0 border border-amber-500/30">
-                🔒 זירה מהארכיון
+        <div className="bg-amber-50 dark:bg-amber-950/70 border-b border-amber-300/70 dark:border-amber-800/70 px-3 py-2 sticky top-[92px] sm:top-[56px] z-30 backdrop-blur-md">
+          <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-1.5 text-amber-950 dark:text-amber-100 min-w-0">
+              <span className="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-900 dark:text-amber-300 font-black text-[10px] shrink-0">
+                ארכיון
               </span>
-              <span className="truncate">
-                אתה צופה כעת בתוצאות זירה קודמת: <strong className="font-bold">{currentTopic.title}</strong>
-              </span>
+              <span className="truncate font-semibold">{currentTopic.title}</span>
             </div>
             <button
               type="button"
@@ -361,11 +359,11 @@ export function App() {
                 handleSelectTopic(liveActiveTopic.id);
                 setActiveTab('vote');
               }}
-              className="self-start sm:self-auto px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-black text-xs shadow-md shadow-emerald-700/20 flex items-center gap-2 transition cursor-pointer shrink-0"
+              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-[11px] flex items-center gap-1.5 transition cursor-pointer shrink-0"
               title={`מעבר למשאל הפעיל: ${liveActiveTopic.title}`}
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-200 animate-ping shrink-0" />
-              <span>חזרה לזירה הפעילה באוויר ➔</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-200 animate-ping shrink-0" />
+              <span>לזירה הפעילה ➔</span>
             </button>
           </div>
         </div>

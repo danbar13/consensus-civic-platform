@@ -1,14 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import type { Topic } from '../types';
-import { getTopicLifecycle, sortTopicsByLifecycle, getDefaultTopic } from '../topicLifecycle';
+import { getTopicLifecycle, sortTopicsByLifecycle } from '../topicLifecycle';
 import { 
   Compass, 
   BarChart3, 
   Vote, 
-  Sparkles, 
-  Settings2, 
   ChevronDown, 
-  PlusCircle, 
   Code2, 
   Scale, 
   Building2, 
@@ -18,10 +15,10 @@ import {
   Sun,
   ExternalLink,
   Clock,
-  Eye,
   LogOut,
   ShieldCheck,
-  AlertTriangle
+  MoreHorizontal,
+  ArrowRightLeft
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -45,7 +42,6 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onSelectTab,
   onSelectTopic,
-  onOpenNewTopic,
   onOpenEmbed,
   onAdminLogout,
   isEmbed = false,
@@ -54,45 +50,51 @@ export const Header: React.FC<HeaderProps> = ({
   showReturnToPitch = false
 }) => {
   const [topicDropdownOpen, setTopicDropdownOpen] = useState(false);
-  const [showExitWarningModal, setShowExitWarningModal] = useState(false);
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
+  const adminMenuRef = useRef<HTMLDivElement>(null);
 
-  // Check if topic is Eilat flagship
-  const isEilatTopic = currentTopic?.id === 'eilat-parking' || currentTopic?.organization.includes('אילת');
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (adminMenuRef.current && !adminMenuRef.current.contains(e.target as Node)) {
+        setAdminMenuOpen(false);
+      }
+    };
+    if (adminMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [adminMenuOpen]);
 
+  // =========================================================================
+  // EMBEDDED WIDGET HEADER (Slim & clean for article embeds)
+  // =========================================================================
   if (isEmbed) {
     return (
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 flex items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          {/* YomYom Eilat logo in embed */}
+      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2 flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <a href="https://www.yomyom.net/" target="_blank" rel="noreferrer" className="block shrink-0">
             <img 
               src={darkMode ? "/images/yomyom-logo-white.png" : "/images/yomyom-logo.png"} 
               alt="יום יום באילת" 
-              className="h-7 w-auto object-contain"
-              onError={(e) => {
-                // Fallback to text if image fails to load
-                (e.target as HTMLElement).style.display = 'none';
-              }}
+              className="h-6 w-auto object-contain"
+              onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
             />
           </a>
-          <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 shrink-0" />
+          <div className="h-5 w-px bg-slate-200 dark:bg-slate-700 shrink-0" />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 mb-0.5">
-              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 uppercase tracking-tight">
-                המצפן העירוני
-              </span>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold truncate hidden sm:inline">
-                ערב ערב באילת
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 shrink-0">
+                המצפן האילתי
               </span>
               {currentTopic?.closes_at && (() => {
                 const isPast = new Date(currentTopic.closes_at).getTime() < Date.now();
                 const d = new Date(currentTopic.closes_at);
-                const shortDate = `${d.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
+                const shortDate = `${d.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' })}`;
                 return (
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded font-bold flex items-center gap-1 ${
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold flex items-center gap-1 shrink-0 ${
                     isPast 
                       ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300' 
-                      : 'bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300'
+                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                   }`}>
                     <Clock className="w-2.5 h-2.5" />
                     <span>{isPast ? 'נסגר' : `עד ${shortDate}`}</span>
@@ -100,44 +102,47 @@ export const Header: React.FC<HeaderProps> = ({
                 );
               })()}
             </div>
-            <div className="text-xs sm:text-sm md:text-base font-black text-slate-900 dark:text-white truncate" title={currentTopic?.title}>
+            <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate mt-0.5" title={currentTopic?.title}>
               {currentTopic?.title}
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 text-xs">
+
+        <div className="flex items-center gap-1 text-xs shrink-0">
           {showReturnToPitch && (
             <a
               href="/pitch.html"
               target="_top"
-              className="px-2 py-1 rounded-md text-amber-500 dark:text-amber-400 hover:underline font-bold transition"
-              title="חזרה לדף הנחיתה וההצעה למקבלי החלטות"
+              className="px-2 py-1 rounded-lg text-amber-600 dark:text-amber-400 hover:underline font-bold"
             >
-              חזור לדף הנחיתה ↩
+              לנחיתה ↩
             </a>
           )}
+          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg">
+            <button
+              onClick={() => onSelectTab('vote')}
+              className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${
+                activeTab === 'vote' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-2xs' : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              הצבעה
+            </button>
+            <button
+              onClick={() => onSelectTab('dashboard')}
+              className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${
+                activeTab === 'dashboard' ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-300 shadow-2xs' : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              תוצאות
+            </button>
+          </div>
           <button
             onClick={onToggleDarkMode}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition"
-            title={darkMode ? 'מצב יום' : 'מצב לילה'}
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition cursor-pointer"
+            title={darkMode ? 'מצב בהיר' : 'מצב כהה'}
+            aria-label={darkMode ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
           >
-            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
-          </button>
-          <button
-            onClick={() => onSelectTab('vote')}
-            className={`px-2.5 py-1 rounded-md font-medium transition ${
-              activeTab === 'vote' ? 'bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            הצבעה
-          </button>
-          <button
-            onClick={() => onSelectTab('dashboard')}
-            className={`px-2.5 py-1 rounded-md font-medium transition ${
-              activeTab === 'dashboard' ? 'bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            מפת תוצאות
+            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
           </button>
         </div>
       </header>
@@ -147,398 +152,387 @@ export const Header: React.FC<HeaderProps> = ({
   const getCategoryIcon = (category: string) => {
     switch (category) {
       case 'municipal':
-        return <Compass className="w-4 h-4 text-sky-500" />;
+        return <Compass className="w-4 h-4 text-sky-400" />;
       case 'mediation':
-        return <Scale className="w-4 h-4 text-emerald-500" />;
+        return <Scale className="w-4 h-4 text-emerald-400" />;
       case 'committee':
-        return <GraduationCap className="w-4 h-4 text-purple-500" />;
+        return <GraduationCap className="w-4 h-4 text-purple-400" />;
       case 'consulting':
-        return <Briefcase className="w-4 h-4 text-amber-500" />;
+        return <Briefcase className="w-4 h-4 text-amber-400" />;
       default:
         return <Building2 className="w-4 h-4 text-slate-400" />;
     }
   };
 
+  const openCitizenInNewTab = () => {
+    const url = `${window.location.origin}/?topic=${encodeURIComponent(currentTopic?.id || '')}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
   return (
-    <header className="bg-slate-900 dark:bg-slate-950 text-white shadow-xl sticky top-0 z-40 border-b border-slate-800 dark:border-slate-800/80 transition-colors duration-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <header className="bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-md text-white shadow-md sticky top-0 z-40 border-b border-slate-800/90 transition-colors duration-200">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6">
         {activeTab !== 'admin' ? (
           /* ========================================================= */
-          /* CITIZEN VIEW: Centered, larger logo & title, no extra row */
+          /* CITIZEN VIEW: Ultra-slim 1-row desktop / compact 2-row mobile */
           /* ========================================================= */
-          <div className="py-2.5 sm:py-4 flex flex-col items-center justify-center relative gap-2.5 sm:gap-3">
-            {/* Quick Actions (Dark mode toggle) */}
-            <div className="self-end sm:self-auto sm:absolute sm:left-0 sm:top-4 z-10">
-              <button
-                onClick={onToggleDarkMode}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer shadow-xs active:scale-95"
-                title={darkMode ? 'מעבר לתצוגה בהירה' : 'מעבר לתצוגה כהה'}
-              >
-                {darkMode ? (
-                  <>
-                    <Sun className="w-3.5 h-3.5 text-amber-400" />
-                    <span className="hidden sm:inline">בהיר</span>
-                  </>
-                ) : (
-                  <>
-                    <Moon className="w-3.5 h-3.5 text-sky-300" />
-                    <span className="hidden sm:inline">כהה</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            {/* Centered & Enlarged Branding: YomYom Logo & Compass App Name */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-center sm:text-right pt-0">
-              {/* YomYom Official Logo */}
-              <a 
-                href="https://www.yomyom.net/" 
-                target="_blank" 
-                rel="noreferrer"
-                className="flex items-center bg-slate-950/70 hover:bg-slate-950 px-2.5 sm:px-3 py-1.5 rounded-2xl border border-slate-800 transition group shrink-0"
-                title="בחסות עיתון 'יום יום באילת / ערב ערב באילת' – לחץ לפתיחת האתר"
-              >
-                <img 
-                  src="/images/yomyom-logo-white.png" 
-                  alt="יום יום באילת | ערב ערב באילת" 
-                  className="h-8 sm:h-11 w-auto object-contain transition-transform group-hover:scale-105"
-                  onError={(e) => {
-                    const img = e.target as HTMLImageElement;
-                    if (img.src.includes('/images/')) {
-                      img.src = 'https://www.yomyom.net/images/yomyom-logo-white.png';
-                    }
-                  }}
-                />
-              </a>
-
-              <div className="h-8 w-px bg-slate-800 hidden sm:block shrink-0" />
-
-              {/* Compass App Logo & Enlarged Title */}
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                <img 
-                  src="/favicon.svg" 
-                  alt="המצפן האילתי" 
-                  className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl shadow-md border border-amber-400/50 shrink-0 object-contain p-0.5 bg-slate-900"
-                />
-                <div>
-                  <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2">
-                    <span className="text-lg sm:text-2xl font-black tracking-tight text-white leading-none">
-                      המצפן האילתי
-                    </span>
-                    <span className="text-[10px] sm:text-xs bg-amber-400/20 text-amber-300 font-bold px-2 py-0.5 rounded-md border border-amber-400/30">
-                      קונצנזוס ציבורי
-                    </span>
-                  </div>
-                  <div className="text-[10px] sm:text-xs text-slate-400 font-medium flex items-center justify-center sm:justify-start gap-1.5 mt-1">
-                    <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-                    <span>המצפן העירוני לעיתונות וקונצנזוס | ערב ערב באילת</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Navigation Switcher Tabs (Centered & Sleek) */}
-            <nav className="flex items-center justify-center gap-2 pt-0.5 w-full sm:w-auto">
-              <button
-                onClick={() => onSelectTab('vote')}
-                className={`flex-1 sm:flex-none justify-center flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer active:scale-95 ${
-                  activeTab === 'vote'
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-900/50 ring-2 ring-blue-400/30'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800 bg-slate-900/80 border border-slate-800'
-                }`}
-              >
-                <Vote className="w-4 h-4 shrink-0" />
-                <span>הצבעה והשתתפות</span>
-              </button>
-
-              <button
-                onClick={() => onSelectTab('dashboard')}
-                className={`flex-1 sm:flex-none justify-center flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer active:scale-95 ${
-                  activeTab === 'dashboard'
-                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/50 ring-2 ring-emerald-400/30'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800 bg-slate-900/80 border border-slate-800'
-                }`}
-              >
-                <BarChart3 className="w-4 h-4 shrink-0" />
-                <span>מפת הקונצנזוס</span>
-              </button>
-
-              {showReturnToPitch && (
-                <a
-                  href="/pitch.html"
-                  className="flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all border text-amber-300 border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/25 hover:text-amber-200"
-                  title="חזרה לדף הנחיתה וההצעה העסקית"
-                >
-                  <Briefcase className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span className="hidden xs:inline">חזור לדף הנחיתה ↩️</span>
-                  <span className="xs:hidden">לנחיתה ↩️</span>
-                </a>
-              )}
-            </nav>
-          </div>
-        ) : (
-          /* ========================================================= */
-          /* ADMIN / EDITORS VIEW: Full management bar & topic chooser */
-          /* ========================================================= */
-          <>
-            <div className="flex items-center justify-between py-2.5 border-b border-slate-800 flex-wrap gap-2.5">
-              {/* Logo & Platform Name */}
-              <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="py-2 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            {/* Row 1: Compact Brand + Dark Mode */}
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <a 
                   href="https://www.yomyom.net/" 
                   target="_blank" 
                   rel="noreferrer"
-                  className="flex items-center bg-slate-950/70 hover:bg-slate-950 px-2 py-1 sm:px-2.5 rounded-xl border border-slate-800 transition group shrink-0"
-                  title="בחסות עיתון 'יום יום באילת / ערב ערב באילת'"
+                  className="shrink-0 opacity-90 hover:opacity-100 transition"
+                  title="ערב ערב באילת | יום יום באילת"
                 >
                   <img 
                     src="/images/yomyom-logo-white.png" 
                     alt="יום יום באילת" 
-                    className="h-7 sm:h-9 w-auto object-contain"
+                    className="h-6 sm:h-7 w-auto object-contain"
+                    onError={(e) => {
+                      const img = e.target as HTMLImageElement;
+                      if (img.src.includes('/images/')) {
+                        img.src = 'https://www.yomyom.net/images/yomyom-logo-white.png';
+                      }
+                    }}
                   />
                 </a>
 
-                <div className="h-6 w-px bg-slate-800 hidden sm:block shrink-0" />
+                <div className="h-5 w-px bg-slate-700/80 shrink-0" />
 
-                <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('vote')}
+                  className="flex items-center gap-2 min-w-0 cursor-pointer group"
+                >
                   <img 
                     src="/favicon.svg" 
                     alt="המצפן האילתי" 
-                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg shadow-sm border border-amber-400/40 shrink-0 object-contain"
+                    className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg border border-amber-400/40 shrink-0 object-contain p-0.5 bg-slate-950"
                   />
-                  <div>
-                    <div className="flex items-center gap-1.5 sm:gap-2">
-                      <span className="text-base sm:text-lg font-black tracking-tight text-white leading-none">המצפן האילתי</span>
-                      <span className="text-[10px] sm:text-xs bg-amber-400 text-slate-950 font-black px-2 py-0.5 rounded-md flex items-center gap-1 shadow-xs">
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>שולחן עורכים</span>
-                      </span>
-                    </div>
-                    <div className="text-[11px] sm:text-xs text-slate-400 font-medium flex items-center gap-1.5 mt-0.5">
-                      <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-                      <span>מערכת ניהול ובקרת תוכן</span>
-                    </div>
-                  </div>
-                </div>
+                  <span className="text-sm sm:text-base font-black tracking-tight text-white truncate group-hover:text-amber-300 transition">
+                    המצפן האילתי
+                  </span>
+                </button>
               </div>
 
-              {/* Admin Actions & Dark Mode */}
-              <div className="flex items-center gap-2">
+              {/* Mobile-only Dark Mode toggle */}
+              <div className="flex items-center gap-1.5 sm:hidden shrink-0">
+                {showReturnToPitch && (
+                  <a
+                    href="/pitch.html"
+                    className="px-2 py-1 rounded-lg text-[11px] font-bold text-amber-300 bg-amber-500/15 border border-amber-500/30"
+                  >
+                    לנחיתה ↩
+                  </a>
+                )}
                 <button
                   onClick={onToggleDarkMode}
-                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
-                  title={darkMode ? 'מעבר לתצוגה בהירה' : 'מעבר לתצוגה כהה'}
+                  className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition cursor-pointer active:scale-95"
+                  aria-label={darkMode ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
+                  title={darkMode ? 'מצב בהיר' : 'מצב כהה'}
                 >
-                  {darkMode ? (
-                    <>
-                      <Sun className="w-3.5 h-3.5 text-amber-400" />
-                      <span className="hidden sm:inline">בהיר</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="w-3.5 h-3.5 text-sky-300" />
-                      <span className="hidden sm:inline">כהה</span>
-                    </>
-                  )}
+                  {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-300" />}
                 </button>
-
-                <button
-                  onClick={onOpenEmbed}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
-                  title="קוד להטמעה בכתבה באתר"
-                >
-                  <Code2 className="w-3.5 h-3.5 text-slate-400" />
-                  <span className="hidden sm:inline">הטמעה באתר</span>
-                </button>
-
-                {onAdminLogout && (
-                  <button
-                    onClick={onAdminLogout}
-                    className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition cursor-pointer"
-                    title="התנתק משולחן העורכים"
-                  >
-                    <LogOut className="w-3.5 h-3.5 text-rose-400" />
-                    <span className="hidden sm:inline">התנתק</span>
-                  </button>
-                )}
               </div>
             </div>
 
-            {/* Admin Topic Switcher Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-2 pb-2 gap-2.5">
-              <div className="relative w-full sm:w-auto flex-1 flex items-center gap-2">
-                <span className="text-xs text-slate-400 font-bold hidden sm:inline whitespace-nowrap">
-                  זירה בניהול:
-                </span>
+            {/* Center/Left: Segmented Switcher (Vote / Results) */}
+            <nav className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex items-center bg-slate-800/90 p-1 rounded-xl border border-slate-700/70 w-full sm:w-auto">
                 <button
-                  onClick={() => setTopicDropdownOpen(!topicDropdownOpen)}
-                  className="w-full sm:w-auto flex-1 flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700 text-right text-xs sm:text-sm text-slate-100 transition shadow-inner cursor-pointer"
-                  title="בחר זירה לעריכה ולניהול"
+                  onClick={() => onSelectTab('vote')}
+                  className={`flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer active:scale-95 ${
+                    activeTab === 'vote'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
                 >
-                  <div className="flex items-center gap-2 truncate">
-                    {currentTopic && getCategoryIcon(currentTopic.category)}
-                    <span className="font-bold truncate max-w-[200px] sm:max-w-xs md:max-w-sm">
-                      {currentTopic?.title || 'בחר זירת דיון'}
-                    </span>
-                    {currentTopic && (() => {
-                      const currentLc = getTopicLifecycle(currentTopic);
-                      return (
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border shrink-0 hidden sm:flex items-center gap-1 ${currentLc.headerBadgeClass}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${currentLc.dotClass}`} />
-                          <span>{currentLc.label}</span>
-                        </span>
-                      );
-                    })()}
-                  </div>
-                  <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${topicDropdownOpen ? 'rotate-180' : ''}`} />
+                  <Vote className="w-3.5 h-3.5 shrink-0" />
+                  <span>הצבעה</span>
                 </button>
 
-                {topicDropdownOpen && (
-                  <>
-                    <div 
-                      className="fixed inset-0 z-30" 
-                      onClick={() => setTopicDropdownOpen(false)}
-                    />
-                    <div className="absolute right-0 left-0 sm:left-auto sm:right-0 mt-2 w-full sm:w-96 max-w-[calc(100vw-2rem)] mx-auto sm:mx-0 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-40 overflow-hidden divide-y divide-slate-800 animate-in fade-in slide-in-from-top-2 duration-150">
-                      <div className="p-2.5 bg-slate-950/80 text-xs font-semibold text-slate-400 flex items-center justify-between">
-                        <span>זירות דיון ומשאלים (לפי עדיפות):</span>
-                        <span className="text-[11px] text-amber-400 font-bold">{topics.length} זירות</span>
-                      </div>
-                      <div className="max-h-80 overflow-y-auto">
-                        {sortTopicsByLifecycle(topics).map(t => {
-                          const isSelected = currentTopic?.id === t.id;
-                          const lc = getTopicLifecycle(t);
-                          return (
-                            <button
-                              key={t.id}
-                              onClick={() => {
-                                onSelectTopic(t.id);
-                                setTopicDropdownOpen(false);
-                              }}
-                              className={`w-full text-right p-3 hover:bg-slate-800/80 transition flex items-start gap-3 cursor-pointer ${
-                                isSelected ? 'bg-slate-800/90 border-r-4 border-amber-400' : ''
-                              }`}
-                            >
-                              <div className="mt-0.5 p-1.5 rounded-lg bg-slate-800 shrink-0">
-                                {getCategoryIcon(t.category)}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                                  <span className="text-xs font-semibold text-amber-400/90">{t.organization}</span>
-                                  
-                                  {/* Topic Type Pill */}
-                                  {t.topic_type === 'special' ? (
-                                    <span className="text-[9px] px-1.5 py-0.2 rounded font-black bg-purple-500/25 text-purple-300 border border-purple-500/40">
-                                      ⚡ שלא מן המניין
-                                    </span>
-                                  ) : (
-                                    <span className="text-[9px] px-1.5 py-0.2 rounded font-black bg-blue-500/25 text-blue-300 border border-blue-500/40">
-                                      📅 שבועית
-                                    </span>
-                                  )}
-
-                                  {/* Topic Lifecycle Status Pill */}
-                                  <span className={`text-[9px] px-1.5 py-0.2 rounded font-bold border flex items-center gap-1 ${lc.headerBadgeClass}`}>
-                                    <span className={`w-1.5 h-1.5 rounded-full ${lc.dotClass}`} />
-                                    <span>{lc.label}</span>
-                                  </span>
-                                </div>
-                                <div className="text-sm font-bold text-white line-clamp-2 leading-snug">{t.title}</div>
-                                <div className="text-[11px] text-slate-400 mt-1 flex items-center gap-3">
-                                  <span>{t.stats?.participants || 0} משתתפים</span>
-                                  <span>•</span>
-                                  <span>{t.stats?.statementsCount || 0} היגדים</span>
-                                </div>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </>
-                )}
+                <button
+                  onClick={() => onSelectTab('dashboard')}
+                  className={`flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer active:scale-95 ${
+                    activeTab === 'dashboard'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                  <span>תוצאות</span>
+                </button>
               </div>
 
-              {/* Switch to citizen preview */}
-              <div className="flex items-center gap-2 w-full sm:w-auto">
+              {/* Desktop-only Return to Pitch & Dark Mode */}
+              <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+                {showReturnToPitch && (
+                  <a
+                    href="/pitch.html"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-amber-300 border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 transition"
+                    title="חזרה לדף הנחיתה"
+                  >
+                    <Briefcase className="w-3.5 h-3.5 text-amber-400" />
+                    <span>לנחיתה ↩</span>
+                  </a>
+                )}
+                <button
+                  onClick={onToggleDarkMode}
+                  className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/70 transition cursor-pointer active:scale-95"
+                  aria-label={darkMode ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
+                  title={darkMode ? 'מצב בהיר' : 'מצב כהה'}
+                >
+                  {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-300" />}
+                </button>
+              </div>
+            </nav>
+          </div>
+        ) : (
+          /* ========================================================= */
+          /* ADMIN / EDITOR VIEW: Single unified topic bar + clean actions */
+          /* ========================================================= */
+          <div className="py-2 sm:py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            {/* Top row on mobile (Brand + Preview + Overflow menu) */}
+            <div className="flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2">
+                <a 
+                  href="https://www.yomyom.net/" 
+                  target="_blank" 
+                  rel="noreferrer"
+                  className="shrink-0 opacity-90 hover:opacity-100 transition"
+                  title="ערב ערב באילת"
+                >
+                  <img 
+                    src="/images/yomyom-logo-white.png" 
+                    alt="יום יום באילת" 
+                    className="h-6 w-auto object-contain"
+                  />
+                </a>
+                <div className="h-5 w-px bg-slate-700/80 shrink-0" />
+                <div className="flex items-center gap-1.5">
+                  <span className="text-sm sm:text-base font-black text-white">המצפן</span>
+                  <span className="text-[10px] bg-amber-400 text-slate-950 font-black px-1.5 py-0.5 rounded-md flex items-center gap-1">
+                    <ShieldCheck className="w-3 h-3" />
+                    <span>עורך</span>
+                  </span>
+                </div>
+              </div>
+
+              {/* Mobile actions */}
+              <div className="flex sm:hidden items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowExitWarningModal(true);
-                  }}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 active:scale-95 text-white shadow-md shadow-blue-950/40 transition cursor-pointer"
-                  title="מעבר לצפייה בשאלון כפי שהוא מוצג לתושב"
+                  onClick={openCitizenInNewTab}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition cursor-pointer active:scale-95"
+                  title="פתח תצוגת תושב בלשונית חדשה"
                 >
-                  <Eye className="w-4 h-4 shrink-0" />
-                  <span>שאלון תושב 👁️</span>
+                  <span>תצוגת תושב</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
                 </button>
+                <div className="relative" ref={adminMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setAdminMenuOpen(!adminMenuOpen)}
+                    className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+                    aria-label="פעולות נוספות"
+                  >
+                    <MoreHorizontal className="w-4 h-4" />
+                  </button>
+                  {adminMenuOpen && (
+                    <div className="absolute left-0 mt-2 w-56 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-50 overflow-hidden divide-y divide-slate-800 text-right animate-in fade-in duration-150">
+                      <button
+                        type="button"
+                        onClick={() => { setAdminMenuOpen(false); onOpenEmbed(); }}
+                        className="w-full px-3.5 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <Code2 className="w-4 h-4 text-blue-400" />
+                        <span>קוד הטמעה באתר</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setAdminMenuOpen(false); onToggleDarkMode(); }}
+                        className="w-full px-3.5 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-300" />}
+                        <span>{darkMode ? 'תצוגה בהירה' : 'תצוגה כהה'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setAdminMenuOpen(false); onSelectTab('vote'); }}
+                        className="w-full px-3.5 py-2.5 text-xs font-bold text-slate-300 hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <ArrowRightLeft className="w-4 h-4 text-slate-400" />
+                        <span>עבור לשאלון בחלון זה</span>
+                      </button>
+                      {onAdminLogout && (
+                        <button
+                          type="button"
+                          onClick={() => { setAdminMenuOpen(false); onAdminLogout(); }}
+                          className="w-full px-3.5 py-2.5 text-xs font-bold text-rose-400 hover:bg-rose-950/50 flex items-center gap-2.5 cursor-pointer"
+                        >
+                          <LogOut className="w-4 h-4" />
+                          <span>התנתק משולחן העורכים</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-          </>
-        )}
-      </div>
 
-      {/* WARNING MODAL: EXITING ADMIN SCREEN TO CITIZEN QUESTIONNAIRE */}
-      {showExitWarningModal && (
-        <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 text-right transition-colors text-slate-900 dark:text-slate-100">
-            <div className="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 flex items-center justify-center text-amber-600 dark:text-amber-400 mx-auto shadow-inner">
-              <AlertTriangle className="w-7 h-7" />
+            {/* Unified Single Topic Switcher */}
+            <div className="relative flex-1 max-w-xl">
+              <button
+                type="button"
+                onClick={() => setTopicDropdownOpen(!topicDropdownOpen)}
+                className="w-full flex items-center justify-between gap-2 px-3 py-1.5 sm:py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 text-right text-xs sm:text-sm text-slate-100 transition cursor-pointer"
+                title="החלף זירה פעילה בניהול"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  {currentTopic && (() => {
+                    const currentLc = getTopicLifecycle(currentTopic);
+                    return <span className={`w-2 h-2 rounded-full shrink-0 ${currentLc.dotClass}`} title={currentLc.label} />;
+                  })()}
+                  <span className="font-bold truncate">
+                    {currentTopic?.title || 'בחר זירת דיון'}
+                  </span>
+                  {currentTopic && (() => {
+                    const currentLc = getTopicLifecycle(currentTopic);
+                    return (
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-bold border shrink-0 hidden md:inline-flex items-center gap-1 ${currentLc.headerBadgeClass}`}>
+                        {currentLc.label}
+                      </span>
+                    );
+                  })()}
+                </div>
+                <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${topicDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {topicDropdownOpen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setTopicDropdownOpen(false)} />
+                  <div className="absolute right-0 left-0 mt-1.5 w-full sm:w-[420px] max-w-[calc(100vw-1.5rem)] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-40 overflow-hidden divide-y divide-slate-800 animate-in fade-in duration-150">
+                    <div className="px-3.5 py-2 bg-slate-950/90 text-[11px] font-bold text-slate-400 flex items-center justify-between">
+                      <span>החלפת זירה בניהול</span>
+                      <span className="text-amber-400">{topics.length} זירות</span>
+                    </div>
+                    <div className="max-h-80 overflow-y-auto">
+                      {sortTopicsByLifecycle(topics).map(t => {
+                        const isSelected = currentTopic?.id === t.id;
+                        const lc = getTopicLifecycle(t);
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => {
+                              onSelectTopic(t.id);
+                              setTopicDropdownOpen(false);
+                            }}
+                            className={`w-full text-right p-3 hover:bg-slate-800/80 transition flex items-start gap-2.5 cursor-pointer ${
+                              isSelected ? 'bg-slate-800/90 border-r-3 border-amber-400' : ''
+                            }`}
+                          >
+                            <div className="mt-0.5 p-1.5 rounded-lg bg-slate-800 shrink-0">
+                              {getCategoryIcon(t.category)}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold border flex items-center gap-1 ${lc.headerBadgeClass}`}>
+                                  <span className={`w-1.5 h-1.5 rounded-full ${lc.dotClass}`} />
+                                  <span>{lc.label}</span>
+                                </span>
+                                {t.topic_type === 'special' && (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-purple-500/20 text-purple-300">
+                                    ⚡ בזק
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs sm:text-sm font-bold text-white line-clamp-1">{t.title}</div>
+                              <div className="text-[11px] text-slate-400 mt-0.5">
+                                {t.stats?.totalVotes || 0} הצבעות • {t.stats?.statementsCount || 0} היגדים
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
-            <div className="text-center">
-              <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                אזהרת יציאה ממסך הניהול
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-                לחיצה על כניסה לשאלון <strong className="text-amber-600 dark:text-amber-400">תוציא אותך לחלוטין ממסך האדמין</strong> ותעביר אותך לתצוגת האזרח וההצבעה החיה.
-              </p>
-              <div className="p-3 mt-3 bg-slate-50 dark:bg-slate-950/80 rounded-2xl border border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 text-right space-y-1.5">
-                <div className="flex items-start gap-1.5">
-                  <span className="text-amber-500 font-bold">•</span>
-                  <span>במסך האזרח <strong>לא יוצגו</strong> כלי ניהול, סינון תוכן או עריכת היגדים.</span>
-                </div>
-                <div className="flex items-start gap-1.5">
-                  <span className="text-amber-500 font-bold">•</span>
-                  <span>תוכל לחזור למסך הניהול בכל שלב דרך הקישור <strong>"כניסת עורכים ומנהלים 🔐"</strong> בתחתית העמוד (Footer).</span>
-                </div>
+            {/* Desktop Admin Actions */}
+            <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={openCitizenInNewTab}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 active:scale-95 text-white shadow-xs transition cursor-pointer"
+                title="פתח את שאלון התושב בלשונית חדשה (נשאר מחובר לעורך)"
+              >
+                <span>תצוגת תושב</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenEmbed}
+                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition cursor-pointer"
+                title="קוד הטמעה באתר"
+                aria-label="קוד הטמעה באתר"
+              >
+                <Code2 className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleDarkMode}
+                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition cursor-pointer"
+                title={darkMode ? 'תצוגה בהירה' : 'תצוגה כהה'}
+                aria-label={darkMode ? 'תצוגה בהירה' : 'תצוגה כהה'}
+              >
+                {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-300" />}
+              </button>
+
+              <div className="relative" ref={adminMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setAdminMenuOpen(!adminMenuOpen)}
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition cursor-pointer"
+                  title="אפשרויות נוספות"
+                  aria-label="אפשרויות נוספות"
+                >
+                  <MoreHorizontal className="w-4 h-4" />
+                </button>
+                {adminMenuOpen && (
+                  <div className="absolute left-0 mt-2 w-56 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-50 overflow-hidden divide-y divide-slate-800 text-right animate-in fade-in duration-150">
+                    <button
+                      type="button"
+                      onClick={() => { setAdminMenuOpen(false); onSelectTab('vote'); }}
+                      className="w-full px-3.5 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <ArrowRightLeft className="w-4 h-4 text-slate-400" />
+                      <span>עבור לשאלון בחלון זה</span>
+                    </button>
+                    {onAdminLogout && (
+                      <button
+                        type="button"
+                        onClick={() => { setAdminMenuOpen(false); onAdminLogout(); }}
+                        className="w-full px-3.5 py-2.5 text-xs font-bold text-rose-400 hover:bg-rose-950/50 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        <span>התנתק משולחן העורכים</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
-
-            <div className="flex flex-col gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  window.open(`${window.location.origin}/?topic=${encodeURIComponent(currentTopic?.id || '')}`, '_blank');
-                  setShowExitWarningModal(false);
-                }}
-                className="w-full py-3 px-4 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer border border-blue-200 dark:border-blue-800"
-              >
-                <span>מומלץ: פתח שאלון תושב בלשונית נפרדת (הישאר כאדמין) ↗</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowExitWarningModal(false);
-                  onSelectTab('vote');
-                }}
-                className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 text-xs font-black shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <span>הבנתי, העבר אותי לשאלון האזרחי באותו חלון 👤</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowExitWarningModal(false)}
-                className="w-full py-2 px-4 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium transition cursor-pointer"
-              >
-                <span>ביטול (הישאר במסך הניהול)</span>
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </header>
   );
 };

@@ -1,6 +1,6 @@
 {
   "name": "consensus-civic-platform",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Civic Consensus & Deliberation Platform inspired by Polis and Talk to the City",
   "main": "server/index.js",
   "type": "module",
