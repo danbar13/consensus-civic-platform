@@ -58,6 +58,9 @@ export const VoteView: React.FC<VoteViewProps> = ({
   const [activeDrawer, setActiveDrawer] = useState<'none' | 'votes' | 'suggest' | 'history'>('none');
   const [subtitleExpanded, setSubtitleExpanded] = useState(false);
   const [showHatLockHint, setShowHatLockHint] = useState(false);
+  const [onboardingStep, setOnboardingStep] = useState<'hero' | 'hat' | 'vote'>(() =>
+    Object.keys(userVotes).length > 0 ? 'vote' : 'hero'
+  );
 
   // New statement submission state
   const [newText, setNewText] = useState('');
@@ -85,6 +88,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
     setShowHatLockHint(false);
     setModerationFeedback(null);
     setSubmitSuccessMsg(null);
+    setOnboardingStep('hero');
   }, [topic.id]);
 
   // Tier 1 (Exactly 8 Iron Core statements) vs Tier 2 (Up to 7 Community Dynamic statements)
@@ -150,6 +154,13 @@ export const VoteView: React.FC<VoteViewProps> = ({
     isClosed || (topic.submissions_close_at && new Date(topic.submissions_close_at).getTime() < Date.now())
   );
   const isGroupLocked = totalVotedCount > 0;
+  const hasMultipleGroups = Boolean(topic.groups && topic.groups.length > 1);
+  const effectiveStep: 'hero' | 'hat' | 'vote' =
+    totalVotedCount > 0
+      ? 'vote'
+      : onboardingStep === 'hat' && !hasMultipleGroups
+        ? 'vote'
+        : onboardingStep;
 
   const getClosingDetails = (closesAt?: string | null) => {
     if (!closesAt) return null;
@@ -207,6 +218,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
   // Keyboard shortcuts for desktop voting
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (effectiveStep !== 'vote') return;
       if (activeDrawer !== 'none') return;
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
       if (!currentStatement || isClosed) return;
@@ -225,7 +237,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentStatement, currentGroup, isClosed, activeDrawer]);
+  }, [currentStatement, currentGroup, isClosed, activeDrawer, effectiveStep]);
 
   // AI Funnel for submitting a new statement (dedup + reframing + defamation guardrail)
   const handleAddStatementSubmit = async (
@@ -886,17 +898,23 @@ export const VoteView: React.FC<VoteViewProps> = ({
   }
 
   // =========================================================================
-  // 2. COMPLETED VOTER STATE (Clean Celebration + Direct Results CTA)
+  // 2. COMPLETED VOTER STATE (Thank You / Completion Screen)
   // =========================================================================
   if (isCompletedVoter) {
+    const shareUrl = typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}${topic?.id ? `?topic=${encodeURIComponent(topic.id)}` : ''}`
+      : 'https://www.yomyom.net/';
+    const whatsappMessage = `הרגע הצבעתי ב"מצפן האילתי" – המקום של תושבי אילת להשפיע על הסוגיות הכי בוערות בעיר. לוקח פחות מדקה והתוצאות מתפרסמות ביום חמישי ב"יום יום באילת" וב"ערב ערב באילת". כנסו להצביע גם: ${shareUrl}`;
+    const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`;
+
     return (
       <div className="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 text-right">
         {renderToast()}
         {renderLiveArenaSwitcher()}
 
         {/* Clean Celebration Card with Prominent Topic Title */}
-        <div className="bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 border border-blue-500/30 rounded-3xl p-5 sm:p-6 text-white shadow-lg space-y-4">
-          <div className="space-y-1.5 pb-3 border-b border-white/10">
+        <div className="bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 border border-blue-500/30 rounded-3xl p-5 sm:p-7 text-white shadow-lg space-y-5">
+          <div className="space-y-1.5 pb-3.5 border-b border-white/10">
             <div className="flex items-center justify-between gap-2 text-[11px] flex-wrap">
               <span className="px-2 py-0.5 rounded-md font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30">
                 {topic.topic_type === 'special' ? '⚡ משאל בזק' : 'נושא המשאל'}
@@ -909,40 +927,67 @@ export const VoteView: React.FC<VoteViewProps> = ({
                 </span>
               )}
             </div>
-            <h1 className="text-base sm:text-xl font-black text-white leading-snug">
+            <div className="text-sm sm:text-base font-bold text-slate-200 leading-snug">
               {topic.title}
-            </h1>
+            </div>
           </div>
 
-          <div className="space-y-1">
-            <h2 className="text-base sm:text-lg font-black text-emerald-300 leading-snug">
-              תודה! עמדתך נקלטה במצפן 🎉
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              הצבעת על {seedStatements.length} היגדי הליבה. קולך משוקלל בזמן אמת במפת ההסכמות העירונית.
-            </p>
+          <div className="space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-5 h-5 text-emerald-300" />
+              </div>
+              <h1 className="text-xl sm:text-2xl font-black text-white leading-tight">
+                תודה! הקול שלך נספר
+              </h1>
+            </div>
+
+            <div className="space-y-2 text-sm sm:text-base text-slate-200 leading-relaxed">
+              <p>
+                ההצבעה שלך נקלטה בהצלחה ותצטרף לנתונים שירכיבו את התמונה המלאה של אילת.
+              </p>
+              <p>
+                <strong className="font-bold text-white">מתי רואים תוצאות?</strong> ביום חמישי הקרוב באתר{' '}
+                <strong className="font-bold text-white">"יום יום באילת"</strong> ובמהדורה המודפסת של{' '}
+                <strong className="font-bold text-white">"ערב ערב באילת"</strong>.
+              </p>
+            </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={onNavigateToDashboard}
-              className="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+          <div className="space-y-2.5 pt-1">
+            <a
+              href={whatsappShareUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-3.5 px-5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.98] text-slate-950 font-black text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2.5 cursor-pointer"
             >
-              <BarChart3 className="w-4 h-4 shrink-0" />
-              <span>למפת התוצאות</span>
-            </button>
+              <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.59 5.95L0 24l6.33-1.66a11.87 11.87 0 0 0 5.73 1.46h.01c6.55 0 11.89-5.34 11.89-11.9 0-3.18-1.24-6.17-3.44-8.42ZM12.07 21.8h-.01a9.88 9.88 0 0 1-5.04-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.85 9.85 0 0 1-1.51-5.26c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 7c0 5.45-4.44 9.89-9.88 9.89Zm5.42-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.25-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z" />
+              </svg>
+              <span>שתפו עם חברים מאילת</span>
+            </a>
 
-            {unvotedCommunity.length > 0 && (
+            <div className="flex flex-col sm:flex-row gap-2.5">
               <button
                 type="button"
-                onClick={() => setViewingCommunityTier(true)}
-                className="flex-1 py-3 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 active:scale-[0.98] text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                onClick={onNavigateToDashboard}
+                className="flex-1 py-3 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 active:scale-[0.98] text-white font-bold text-sm transition flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Sparkles className="w-4 h-4 shrink-0" />
-                <span>דרג/י {unvotedCommunity.length} רעיונות תושבים</span>
+                <BarChart3 className="w-4 h-4 shrink-0 text-emerald-300" />
+                <span>למפת התוצאות</span>
               </button>
-            )}
+
+              {unvotedCommunity.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setViewingCommunityTier(true)}
+                  className="flex-1 py-3 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 active:scale-[0.98] text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>דרג/י {unvotedCommunity.length} רעיונות תושבים</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -970,6 +1015,185 @@ export const VoteView: React.FC<VoteViewProps> = ({
               <span>זירות קודמות ({historicalVotedTopics.length})</span>
             </button>
           )}
+        </div>
+
+        {renderDrawer()}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 2B. HERO / LANDING SCREEN (First-Time Voter Entry)
+  // =========================================================================
+  if (effectiveStep === 'hero') {
+    return (
+      <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-8 space-y-4 text-right">
+        {renderLiveArenaSwitcher()}
+
+        <div className="bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 border border-blue-500/30 rounded-3xl p-6 sm:p-9 text-white shadow-xl space-y-6">
+          {/* Active Topic Context Pill */}
+          <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+            <span className={`px-2.5 py-1 rounded-full font-black ${
+              topic.topic_type === 'special'
+                ? 'bg-purple-400 text-slate-950'
+                : 'bg-amber-400 text-slate-950'
+            }`}>
+              {topic.topic_type === 'special' ? '⚡ משאל בזק' : 'המשאל השבועי'}
+            </span>
+            {closingInfo && (
+              <span className="text-slate-300 font-medium flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-amber-300" />
+                <span>פתוח עד {closingInfo.short}</span>
+              </span>
+            )}
+          </div>
+
+          {/* Hero Titles */}
+          <div className="space-y-2">
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white leading-tight">
+              המצפן האילתי
+            </h1>
+            <p className="text-lg sm:text-2xl font-bold text-amber-300 leading-snug">
+              המקום של תושבות ותושבי אילת להשפיע
+            </p>
+          </div>
+
+          {/* Body Copy (Two short readable paragraphs) */}
+          <div className="space-y-3 text-sm sm:text-base text-slate-200 leading-relaxed">
+            <p>
+              כאן משמיעים את הקול שלכם בסוגיות הכי בוערות בעיר. בוחרים את "הכובע" שמתאים לכם, עונים על כמה שאלות קצרות – וזהו.
+            </p>
+            <p>
+              תוצאות הסקר יפורסמו ביום חמישי הקרוב באתר{' '}
+              <strong className="font-bold text-white">"יום יום באילת"</strong> ובמהדורה המודפסת של{' '}
+              <strong className="font-bold text-white">"ערב ערב באילת"</strong>.
+            </p>
+          </div>
+
+          {/* Current Poll Topic Preview */}
+          <div className="rounded-2xl bg-white/5 border border-white/10 px-4 py-3 space-y-1">
+            <div className="text-[11px] font-bold text-slate-400">על הפרק עכשיו:</div>
+            <div className="text-sm sm:text-base font-bold text-white leading-snug">
+              {topic.title}
+            </div>
+          </div>
+
+          {/* Primary CTA + Muted Micro-Copy */}
+          <div className="space-y-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setOnboardingStep(hasMultipleGroups ? 'hat' : 'vote');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="w-full py-4 px-6 rounded-2xl bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white font-black text-base sm:text-lg shadow-lg shadow-blue-900/40 transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>להשמעת הקול שלי</span>
+              <ArrowLeft className="w-5 h-5 shrink-0" />
+            </button>
+            <p className="text-center text-xs sm:text-sm text-slate-400 font-medium">
+              לוקח פחות מדקה · אנונימי לחלוטין
+            </p>
+          </div>
+        </div>
+
+        {historicalVotedTopics.length > 0 && (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => setActiveDrawer('history')}
+              className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 text-xs font-bold text-slate-600 dark:text-slate-300 transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+            >
+              <History className="w-4 h-4 text-amber-500 shrink-0" />
+              <span>זירות קודמות ({historicalVotedTopics.length})</span>
+            </button>
+          </div>
+        )}
+
+        {renderDrawer()}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 2C. PERSONA / ROLE SELECTION SCREEN (Hat Selection)
+  // =========================================================================
+  if (effectiveStep === 'hat' && hasMultipleGroups) {
+    return (
+      <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 text-right">
+        {renderLiveArenaSwitcher()}
+
+        {/* Compact Topic Context Header */}
+        <div className="bg-gradient-to-l from-slate-900 via-blue-950 to-slate-900 text-white rounded-2xl px-4 py-3 sm:px-5 sm:py-4 shadow-sm border border-blue-800/40 space-y-1">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className={`px-2 py-0.5 rounded-md font-black ${
+              topic.topic_type === 'special'
+                ? 'bg-purple-400 text-slate-950'
+                : 'bg-amber-400 text-slate-950'
+            }`}>
+              {topic.topic_type === 'special' ? '⚡ משאל בזק' : 'נושא המשאל'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setOnboardingStep('hero')}
+              className="text-slate-300 hover:text-white font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <ArrowRight className="w-3.5 h-3.5" />
+              <span>חזרה</span>
+            </button>
+          </div>
+          <div className="text-sm sm:text-base font-black text-white leading-snug">
+            {topic.title}
+          </div>
+        </div>
+
+        {/* Persona Selection Card */}
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200 dark:border-slate-800 shadow-md space-y-5">
+          <div className="space-y-2">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white leading-snug">
+              באיזה "כובע" תרצו להשיב היום?
+            </h1>
+            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+              בחרו את הקבוצה או התפקיד שהכי מאפיינים אתכם בקשר לסוגיות של אילת. זה יעזור לנו להבין טוב יותר את הצרכים של כל חלק בקהילה.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+            {topic.groups.map(g => {
+              const isSelected = g.id === currentGroup;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => {
+                    onChangeGroup(g.id);
+                    setOnboardingStep('vote');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className={`w-full min-h-[56px] px-4 py-3.5 rounded-2xl border-2 text-right transition flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] ${
+                    isSelected
+                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/50 text-slate-900 dark:text-white shadow-sm'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/70 text-slate-800 dark:text-slate-100 hover:border-blue-400 hover:bg-blue-50/40 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className="w-3.5 h-3.5 rounded-full shrink-0 ring-2 ring-white dark:ring-slate-900 shadow-xs"
+                      style={{ backgroundColor: g.color }}
+                    />
+                    <span className="text-sm sm:text-base font-bold leading-snug">
+                      {g.label}
+                    </span>
+                  </div>
+                  <ArrowLeft className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium pt-1">
+            אפשר לבחור אפשרות אחת · התשובה נשארת אנונימית
+          </p>
         </div>
 
         {renderDrawer()}
@@ -1047,49 +1271,26 @@ export const VoteView: React.FC<VoteViewProps> = ({
         )}
       </div>
 
-      {/* CLEAR HAT SELECTOR (Only shown when topic has 2+ groups; never show a 1-option selector!) */}
-      {!viewingCommunityTier && topic.groups && topic.groups.length > 1 && (
+      {/* CLEAR HAT INDICATOR (Only shown when topic has 2+ groups; never show a 1-option selector!) */}
+      {!viewingCommunityTier && hasMultipleGroups && activeGroupObj && (
         !isGroupLocked ? (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border-2 border-blue-300 dark:border-blue-800 space-y-2.5 shadow-xs">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-black text-slate-900 dark:text-white">
-                שלב 1: בחר/י כובע להצבעה ({topic.groups.length} אפשרויות)
+          <div className="bg-white dark:bg-slate-900 rounded-xl px-3.5 py-2.5 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">הכובע שלך:</span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-600 text-white font-bold truncate">
+                <span className="w-2 h-2 rounded-full shrink-0 ring-1 ring-white/70" style={{ backgroundColor: activeGroupObj.color }} />
+                <span className="truncate">{activeGroupObj.label}</span>
               </span>
-              <span className="text-[11px] text-blue-600 dark:text-blue-400 font-bold shrink-0">אנונימי</span>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {topic.groups.map(g => {
-                const isSelected = g.id === currentGroup;
-                return (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => onChangeGroup(g.id)}
-                    className={`px-3 py-2.5 rounded-xl border-2 text-xs font-bold transition flex items-center justify-between gap-2 cursor-pointer active:scale-95 ${
-                      isSelected
-                        ? 'border-blue-500 bg-blue-600 text-white shadow-md shadow-blue-600/20'
-                        : 'border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:border-blue-400 hover:bg-blue-50/50 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`w-3 h-3 rounded-full shrink-0 ${isSelected ? 'ring-2 ring-white/80' : ''}`}
-                        style={{ backgroundColor: g.color }}
-                      />
-                      <span className="truncate">{g.label}</span>
-                    </div>
-                    {isSelected ? (
-                      <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
-                    ) : (
-                      <span className="w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-500 shrink-0" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <button
+              type="button"
+              onClick={() => setOnboardingStep('hat')}
+              className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer shrink-0"
+            >
+              החלפת כובע
+            </button>
           </div>
-        ) : activeGroupObj ? (
+        ) : (
           <div className="bg-white dark:bg-slate-900 rounded-xl px-3.5 py-2 border border-slate-200 dark:border-slate-800 space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
@@ -1114,7 +1315,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
               </p>
             )}
           </div>
-        ) : null
+        )
       )}
 
       {/* FOCUSED VOTING CARD (Integrated progress bar + statement + 3 big buttons) */}
