@@ -13,6 +13,10 @@
       "destination": "/pitch.html"
     },
     {
+      "source": "/pitch-pilot",
+      "destination": "/pitch-pilot.html"
+    },
+    {
       "source": "/landing",
       "destination": "/landing.html"
     },
