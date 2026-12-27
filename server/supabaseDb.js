@@ -886,3 +886,46 @@ export async function cloudGetUserVotes(topicId, sessionId) {
   }
   return voteMap;
 }
+
+export async function cloudDeleteSessionVotes({ topic_id, session_id, device_fingerprint }) {
+  let deletedCount = 0;
+
+  // 1. Delete from local SQLite
+  try {
+    if (topic_id) {
+      const res = db.prepare(`
+        DELETE FROM votes
+        WHERE topic_id = ? AND (session_id = ? OR (? != '' AND device_fingerprint = ?))
+      `).run(topic_id, session_id || '', device_fingerprint || '', device_fingerprint || '');
+      deletedCount = Math.max(deletedCount, res?.changes || 0);
+    } else {
+      const res = db.prepare(`
+        DELETE FROM votes
+        WHERE session_id = ? OR (? != '' AND device_fingerprint = ?)
+      `).run(session_id || '', device_fingerprint || '', device_fingerprint || '');
+      deletedCount = Math.max(deletedCount, res?.changes || 0);
+    }
+  } catch (err) {
+    console.warn('SQLite deleteSessionVotes notice:', err.message);
+  }
+
+  // 2. Delete from Supabase Cloud
+  if (isSupabaseActive && supabase) {
+    try {
+      if (session_id) {
+        let q = supabase.from('votes').delete().eq('session_id', session_id);
+        if (topic_id) q = q.eq('topic_id', topic_id);
+        await q;
+      }
+      if (device_fingerprint) {
+        let q2 = supabase.from('votes').delete().eq('device_fingerprint', device_fingerprint);
+        if (topic_id) q2 = q2.eq('topic_id', topic_id);
+        await q2;
+      }
+    } catch (err) {
+      console.warn('Supabase deleteSessionVotes notice:', err.message);
+    }
+  }
+
+  return { success: true, deletedCount };
+}

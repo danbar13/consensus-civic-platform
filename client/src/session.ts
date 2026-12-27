@@ -92,3 +92,33 @@ export function saveUserVotes(topicId: string, votes: Record<number, { vote: num
     localStorage.setItem(`consensus_user_votes_${topicId}`, JSON.stringify(votes));
   } catch {}
 }
+
+/**
+ * Clears all local voter state (votes, chosen hats, session ID & backup cookie)
+ * and generates a fresh anonymous session ID for testing / demo re-voting.
+ */
+export function resetLocalVoterSession(): string {
+  if (typeof window !== 'undefined') {
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (
+          k &&
+          (k === 'consensus_session_id' ||
+            k.startsWith('consensus_user_votes_') ||
+            k.startsWith('consensus_group_'))
+        ) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.forEach(k => localStorage.removeItem(k));
+    } catch {}
+
+    try {
+      document.cookie = 'consensus_session_id=; path=/; max-age=0; SameSite=Lax';
+    } catch {}
+  }
+
+  return getOrCreateSessionId();
+}

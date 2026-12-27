@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { Topic, Statement, AIStats, TopicAnalytics } from '../types';
 import { getTopicLifecycle, sortTopicsByLifecycle } from '../topicLifecycle';
 import { getCachedStatements, setCachedStatements } from '../defaultData';
+import { getOrCreateSessionId, getDeviceFingerprint } from '../session';
 import { AIReportView } from './AIReportView';
 import { ConsensusDashboard } from './ConsensusDashboard';
 import { CreateTopicWizardModal } from './admin/CreateTopicWizardModal';
@@ -15,6 +16,7 @@ import {
   deleteTopic,
   verifyAdminPassword,
   changeAdminPassword,
+  resetMyVotes,
   fetchAIStats,
   getAdminToken
 } from '../api';
@@ -65,6 +67,7 @@ interface AdminViewProps {
   onTopicUpdated: (updatedTopic: Topic) => void;
   onTopicDeleted: (deletedId: string) => void;
   onStatementsChanged: () => void;
+  onResetMyVotes?: () => void;
   onSelectTopic: (topicId: string) => void;
   onReturnToPitch?: () => void;
   onNavigateToVote?: () => void;
@@ -82,8 +85,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
   onTopicUpdated,
   onTopicDeleted,
   onStatementsChanged,
+  onResetMyVotes,
   onSelectTopic,
   onReturnToPitch,
+  onNavigateToVote,
   triggerNewTopicModal,
   onResetTriggerNewTopic
 }) => {
@@ -156,6 +161,32 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [passwordChangeError, setPasswordChangeError] = useState<string | null>(null);
+  const [resettingMyVotes, setResettingMyVotes] = useState(false);
+
+  const handleResetMyTestVotes = async () => {
+    setResettingMyVotes(true);
+    try {
+      const sid = getOrCreateSessionId();
+      const fp = getDeviceFingerprint();
+      await resetMyVotes({
+        session_id: sid,
+        device_fingerprint: fp
+      });
+      if (onResetMyVotes) {
+        onResetMyVotes();
+      }
+      showToast('ההצבעות שלך אופסו! ניתן לחזור לתצוגת התושב ולהצביע מחדש מהתחלה.');
+    } catch (err: any) {
+      // Even if server reset fails, still reset local session so demo works immediately
+      if (onResetMyVotes) {
+        onResetMyVotes();
+      }
+      showToast('סשן ההצבעה המקומי אופס! ניתן להצביע מחדש לצרכי בדיקה והדגמה.');
+      console.error('Reset my votes error:', err);
+    } finally {
+      setResettingMyVotes(false);
+    }
+  };
 
   useEffect(() => {
     if (analytics) setResultsLastFetched(new Date());
@@ -648,9 +679,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
     <div className="w-full max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-5 space-y-4 text-right">
       
       {/* ================================================================= */}
-      {/* 4 CLEAN PRIMARY EDITORIAL TABS                                    */}
+      {/* 4 CLEAN PRIMARY EDITORIAL TABS + QUICK ACTIONS                    */}
       {/* ================================================================= */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
         <div className="grid grid-cols-4 sm:flex items-center gap-1 sm:gap-1.5 w-full sm:w-auto">
           <button
             type="button"
@@ -714,22 +745,63 @@ export const AdminView: React.FC<AdminViewProps> = ({
           </button>
         </div>
 
-        {/* Always-accessible New Topic shortcut on desktop */}
-        <button
-          type="button"
-          onClick={() => setShowNewTopicModal(true)}
-          className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-xs transition cursor-pointer shrink-0"
-        >
-          <PlusCircle className="w-4 h-4" />
-          <span>זירה חדשה</span>
-        </button>
+        {/* Always-accessible Quick Actions: Password Change, Reset My Votes, New Topic */}
+        <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
+          <button
+            type="button"
+            onClick={handleResetMyTestVotes}
+            disabled={resettingMyVotes}
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition cursor-pointer shrink-0 disabled:opacity-50"
+            title="איפוס ההצבעות שלך לצרכי בדיקה והדגמה"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-blue-500 ${resettingMyVotes ? 'animate-spin' : ''}`} />
+            <span>{resettingMyVotes ? 'מאפס...' : 'איפוס ההצבעות שלי'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setAdminTab('tools');
+              setToolsSubTab('security');
+            }}
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl font-bold text-xs transition cursor-pointer shrink-0 ${
+              adminTab === 'tools' && toolsSubTab === 'security'
+                ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-400/50'
+                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+            }`}
+            title="החלפת סיסמת עורך"
+          >
+            <KeyRound className="w-3.5 h-3.5 text-amber-500" />
+            <span>החלפת סיסמה</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowNewTopicModal(true)}
+            className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-xs transition cursor-pointer shrink-0"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>זירה חדשה</span>
+          </button>
+        </div>
       </div>
 
       {/* GLOBAL SUCCESS TOAST */}
       {actionSuccess && (
-        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center gap-2 animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{actionSuccess}</span>
+        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center justify-between gap-2 animate-in fade-in">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{actionSuccess}</span>
+          </div>
+          {onNavigateToVote && actionSuccess.includes('אופס') && (
+            <button
+              type="button"
+              onClick={onNavigateToVote}
+              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black shrink-0 cursor-pointer"
+            >
+              מעבר להצבעה ➔
+            </button>
+          )}
         </div>
       )}
 

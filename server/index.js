@@ -26,6 +26,7 @@ import {
   cloudRecordVote, 
   cloudGetVotesForTopic,
   cloudGetUserVotes,
+  cloudDeleteSessionVotes,
   cloudCountUserSubmissions
 } from './supabaseDb.js';
 import { statementRateLimiter, voteRateLimiter, adminLoginRateLimiter, generalApiRateLimiter } from './rateLimiter.js';
@@ -609,6 +610,30 @@ app.post('/api/votes', voteRateLimiter, async (req, res) => {
   } catch (err) {
     console.error('Error recording vote:', err);
     res.status(500).json({ error: 'Failed to record vote' });
+  }
+});
+
+// Reset caller's own votes for testing / demo purposes (authenticated editors only)
+app.post('/api/admin/reset-my-votes', requireAdminAuth, async (req, res) => {
+  try {
+    const { topic_id, session_id, device_fingerprint } = req.body || {};
+    if (!session_id && !device_fingerprint) {
+      return res.status(400).json({ error: 'Missing session_id or device_fingerprint' });
+    }
+    const result = await cloudDeleteSessionVotes({
+      topic_id: topic_id || null,
+      session_id: session_id || null,
+      device_fingerprint: device_fingerprint || null
+    });
+    if (topic_id) {
+      invalidateAnalyticsCache(topic_id);
+    } else {
+      analyticsCache.clear();
+    }
+    res.json({ success: true, ...result });
+  } catch (err) {
+    console.error('Error resetting test votes:', err);
+    res.status(500).json({ error: 'Failed to reset votes' });
   }
 });
 

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { Topic, Statement, TopicAnalytics } from './types';
 import { fetchTopics, fetchAnalytics, fetchStatements, fetchUserVotes, clearAdminToken } from './api';
-import { getOrCreateSessionId, getSavedGroup, saveGroup, getSavedUserVotes, saveUserVotes } from './session';
+import { getOrCreateSessionId, getSavedGroup, saveGroup, getSavedUserVotes, saveUserVotes, resetLocalVoterSession } from './session';
 import { getTopicLifecycle, sortTopicsByLifecycle, getDefaultTopic, formatCitizenTopicTitle } from './topicLifecycle';
 import { 
   DEFAULT_TOPIC, 
@@ -133,7 +133,23 @@ export function App() {
 
   // Initialize session and topics on mount
   useEffect(() => {
-    const sid = getOrCreateSessionId();
+    const shouldResetDemo =
+      typeof window !== 'undefined' &&
+      (urlParams.get('reset_demo') === '1' || urlParams.get('reset') === '1');
+
+    let sid: string;
+    if (shouldResetDemo) {
+      sid = resetLocalVoterSession();
+      setUserVotes({});
+      try {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('reset_demo');
+        cleanUrl.searchParams.delete('reset');
+        window.history.replaceState({}, '', cleanUrl.toString());
+      } catch {}
+    } else {
+      sid = getOrCreateSessionId();
+    }
     setSessionId(sid);
 
     if (isPitchParam || initialTabParam === 'pitch') {
@@ -456,6 +472,15 @@ export function App() {
                   }
                 }}
                 onStatementsChanged={() => currentTopic && loadTopicData(currentTopic.id, sessionId)}
+                onResetMyVotes={() => {
+                  const freshSid = resetLocalVoterSession();
+                  setSessionId(freshSid);
+                  setUserVotes({});
+                  if (currentTopic) {
+                    setCurrentGroup(currentTopic.groups[0]?.id || 'residents');
+                    loadTopicData(currentTopic.id, freshSid);
+                  }
+                }}
                 onSelectTopic={handleSelectTopic}
                 onReturnToPitch={showReturnToPitch ? () => setActiveTab('pitch') : undefined}
                 onNavigateToVote={() => setActiveTab('vote')}

@@ -359,3 +359,21 @@ export async function refineStatement(data: {
   const json = await res.json();
   return json.refined || data.statement;
 }
+
+export async function resetMyVotes(data: {
+  topic_id?: string | null;
+  session_id?: string;
+  device_fingerprint?: string;
+}): Promise<{ success: boolean; deletedCount?: number }> {
+  const res = await fetch(`${API_BASE}/admin/reset-my-votes`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(data)
+  });
+  checkAuthResponse(res);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to reset votes');
+  }
+  return res.json();
+}
