@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import type { Topic, Statement, TopicAnalytics } from './types';
 import { fetchTopics, fetchAnalytics, fetchStatements, fetchUserVotes, clearAdminToken } from './api';
 import { getOrCreateSessionId, getSavedGroup, saveGroup, getSavedUserVotes, saveUserVotes } from './session';
-import { getTopicLifecycle, sortTopicsByLifecycle, getDefaultTopic } from './topicLifecycle';
+import { getTopicLifecycle, sortTopicsByLifecycle, getDefaultTopic, formatCitizenTopicTitle } from './topicLifecycle';
 import { 
   DEFAULT_TOPIC, 
   DEFAULT_TOPICS,
@@ -351,7 +351,7 @@ export function App() {
               <span className="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-900 dark:text-amber-300 font-black text-[10px] shrink-0">
                 ארכיון
               </span>
-              <span className="truncate font-semibold">{currentTopic.title}</span>
+              <span className="truncate font-semibold">{formatCitizenTopicTitle(currentTopic.title)}</span>
             </div>
             <button
               type="button"
@@ -360,7 +360,7 @@ export function App() {
                 setActiveTab('vote');
               }}
               className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-[11px] flex items-center gap-1.5 transition cursor-pointer shrink-0"
-              title={`מעבר למשאל הפעיל: ${liveActiveTopic.title}`}
+              title={`מעבר למשאל הפעיל: ${formatCitizenTopicTitle(liveActiveTopic.title)}`}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-200 animate-ping shrink-0" />
               <span>לזירה הפעילה ➔</span>

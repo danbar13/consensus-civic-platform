@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { TopicAnalytics, Topic } from '../types';
+import { formatCitizenTopicTitle } from '../topicLifecycle';
 import { 
   Users, 
   Vote, 
@@ -68,7 +69,7 @@ export const ConsensusDashboard: React.FC<ConsensusDashboardProps> = ({
       {/* 0. COMPACT TOPIC TITLE HEADER */}
       <div className="bg-slate-900 dark:bg-slate-900 text-white rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 border border-slate-800 flex flex-col gap-0.5">
         <span className="text-[11px] font-bold text-amber-400">תוצאות המשאל</span>
-        <h1 className="text-base sm:text-xl font-black leading-snug">{topic.title}</h1>
+        <h1 className="text-base sm:text-xl font-black leading-snug">{formatCitizenTopicTitle(topic.title)}</h1>
       </div>
 
       {/* 1. COMPACT KPI ROW */}

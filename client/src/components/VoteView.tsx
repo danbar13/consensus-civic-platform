@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { Topic, Statement } from '../types';
 import { submitVote, submitStatement } from '../api';
 import { getDeviceFingerprint, getSavedUserVotes } from '../session';
+import { formatCitizenTopicTitle } from '../topicLifecycle';
 import { 
   ThumbsUp, 
   ThumbsDown, 
@@ -104,17 +105,11 @@ export const VoteView: React.FC<VoteViewProps> = ({
   const isCompletedVoter = isSeedComplete && (!viewingCommunityTier || unvotedCommunity.length === 0) && selectedStatementId === null;
 
   const formatShortTopicTitle = (fullTitle: string) => {
-    if (fullTitle.includes(':')) {
-      const parts = fullTitle.split(':');
-      const prefix = parts[0].trim();
-      const rest = parts.slice(1).join(':').trim();
-      const shortRest = rest.split(/[,—–]/)[0].trim();
-      return `${prefix}: ${shortRest}`;
-    }
-    return fullTitle.split(/[,—–]/)[0].trim();
+    const cleanTitle = formatCitizenTopicTitle(fullTitle);
+    return cleanTitle.split(/[,—–]/)[0].trim();
   };
 
-  const shortTopicTitle = formatShortTopicTitle(topic.title);
+  const displayTopicTitle = formatCitizenTopicTitle(topic.title);
 
   // Determine current statement to display
   let currentStatement: Statement | null = null;
@@ -673,7 +668,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
               <span className="font-bold text-slate-500 dark:text-slate-400">🔒 משאל שהסתיים</span>
               <span className="font-bold text-blue-600 dark:text-blue-400">לתוצאות ↗</span>
             </div>
-            <div className="text-sm font-bold text-slate-900 dark:text-white leading-snug">{t.title}</div>
+            <div className="text-sm font-bold text-slate-900 dark:text-white leading-snug">{formatCitizenTopicTitle(t.title)}</div>
             <div className="text-[11px] text-slate-500">הצבעת על {votedCount} היגדים • {t.stats?.totalVotes || 0} הצבעות</div>
           </button>
         );
@@ -797,7 +792,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
           </div>
 
           <div>
-            <h1 className="text-lg sm:text-2xl font-black leading-snug">{topic.title}</h1>
+            <h1 className="text-lg sm:text-2xl font-black leading-snug">{displayTopicTitle}</h1>
             {topic.subtitle && (
               <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">{topic.subtitle}</p>
             )}
@@ -928,7 +923,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
               )}
             </div>
             <div className="text-sm sm:text-base font-bold text-slate-200 leading-snug">
-              {topic.title}
+              {displayTopicTitle}
             </div>
           </div>
 
@@ -1074,7 +1069,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
           <div className="rounded-2xl bg-white/5 border border-white/10 px-4 py-3 space-y-1">
             <div className="text-[11px] font-bold text-slate-400">על הפרק עכשיו:</div>
             <div className="text-sm sm:text-base font-bold text-white leading-snug">
-              {topic.title}
+              {displayTopicTitle}
             </div>
           </div>
 
@@ -1143,7 +1138,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
             </button>
           </div>
           <div className="text-sm sm:text-base font-black text-white leading-snug">
-            {topic.title}
+            {displayTopicTitle}
           </div>
         </div>
 
@@ -1253,7 +1248,7 @@ export const VoteView: React.FC<VoteViewProps> = ({
         </div>
 
         <h1 className="text-base sm:text-xl font-black text-white leading-snug tracking-tight">
-          {topic.title}
+          {displayTopicTitle}
         </h1>
 
         {topic.subtitle && (

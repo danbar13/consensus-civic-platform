@@ -178,3 +178,12 @@ export function getDefaultTopic(topics: Topic[]): Topic | null {
   // 4. First sorted topic
   return sorted[0];
 }
+
+/**
+ * Strips leading week-number prefixes (e.g. "שבוע 1: ", "שבוע 2 - ")
+ * for citizen-facing screens so only the topic subject is displayed.
+ */
+export function formatCitizenTopicTitle(title?: string | null): string {
+  if (!title) return '';
+  return title.replace(/^\s*שבוע\s+\d+\s*[:\-–—]\s*/u, '').trim();
+}

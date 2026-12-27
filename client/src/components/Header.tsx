@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { Topic } from '../types';
-import { getTopicLifecycle, sortTopicsByLifecycle } from '../topicLifecycle';
+import { getTopicLifecycle, sortTopicsByLifecycle, formatCitizenTopicTitle } from '../topicLifecycle';
 import { 
   Compass, 
   BarChart3, 
@@ -102,8 +102,8 @@ export const Header: React.FC<HeaderProps> = ({
                 );
               })()}
             </div>
-            <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate mt-0.5" title={currentTopic?.title}>
-              {currentTopic?.title}
+            <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate mt-0.5" title={formatCitizenTopicTitle(currentTopic?.title)}>
+              {formatCitizenTopicTitle(currentTopic?.title)}
             </div>
           </div>
         </div>
